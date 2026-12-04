@@ -2,7 +2,7 @@
 
 The class app for **Quantum-Safe Sui: Post-Quantum Keys and Moving Your Account Without Changing Its Address** at SuiHub Lagos.
 
-One seed phrase gives you today's Ed25519 key and an ML-DSA-65 post-quantum key. You send with the post-quantum key, then move the classic account onto it with address aliases: same address, same balance, and the classic key stops working.
+One seed phrase gives you today's Ed25519 key and an ML-DSA-65 post-quantum key. You send with the post-quantum key, then move the classic account onto it with address aliases: same address, same balance, and the classic key stops working. A bonus card puts the ML-DSA-65 key in a 2-of-2 multisig.
 
 Live: https://day1-quantum-safe-wallet.vercel.app
 
@@ -30,12 +30,13 @@ No environment variables and no server code. The browser talks to Sui over gRPC-
 3. **Send with ML-DSA-65.** The serialized signature the validators check is 5,262 bytes (flag + 3,309-byte signature + 1,952-byte public key), against 97 bytes for Ed25519.
 4. **Upgrade the classic account.** Turn on aliases and add the quantum-safe address (both signed by the classic key). Then send as the classic address and remove the classic key from its own alias list (both signed by ML-DSA-65).
 5. **Prove the old key is dead.** The classic key is now refused: validators require a signature from the quantum-safe key.
+6. **Bonus: quantum-safe multisig.** A 2-of-2 multisig of the classic and ML-DSA-65 public keys. Fund it from the quantum key, then send from it with both signatures (5,370 bytes).
 
 ## Verified on testnet, 4 December 2026
 
 Protocol versions that day: testnet 144 (`mldsa65_auth` on), devnet 145 (on), mainnet 144 (off).
 
-Full browser run through the app (`pnpm e2e`), classic `0xa011d455...a4156d`, quantum-safe `0x6690b9d0...c90050`:
+Full browser run through the app (`pnpm e2e`), classic `0xa011d455...a4156d`, quantum-safe `0x6690b9d0...c90050`, multisig `0xa1c47b9f...e1dfcd`:
 
 | Step | Signed by | Digest |
 |---|---|---|
@@ -46,11 +47,13 @@ Full browser run through the app (`pnpm e2e`), classic `0xa011d455...a4156d`, qu
 | Add quantum-safe key as alias | Ed25519 | 368LZJDFRggPZqT1aZvCdaaRoDD8Qvw3VuPpAyEaYzV8 |
 | Send as the classic address | ML-DSA-65 | BVxDAi8tRmn4A7wefuuvPkKLKjEgeN6m3sc8ErwouqY |
 | Retire the classic key | ML-DSA-65 | BdTqesVETiN9Tq2KW5pp8XfoVTnYruGV1vM5tPa2HbtG |
+| Fund the 2-of-2 multisig | ML-DSA-65 | SK7uLSJDD1DGq7g5pANzcsGHmBFPHGWt6hafHsP3cTT |
+| Send from the multisig | Ed25519 + ML-DSA-65 | DBgAs4p7PL56jbYyqpW6rckgn3curoC2JEdr4HaQ8paf |
 | Classic key afterwards | Ed25519 | refused: "Required Signature from 0x6690b9d0... is absent" |
 
 The same flow funded by the app's own Faucet button (`FAUCET=1`) also passed: faucet payout `84vE3fAATVfJqwcWtFfwxW8HiozX6dy5tP2QGeWiqsmZ`, then every step as above.
 
-Also checked on testnet the same day with a script: a send from an account whose SUI sits only in its address balance, which is how the faucet pays.
+Also checked on testnet the same day with a script: a 1-of-2 multisig signed by the ML-DSA-65 member alone (`AyMhauDYCKNohTKSFAfZhPBs3nFMMivLQ3gyG66F9Vne`, 5,305-byte signature), and a send from an account whose SUI sits only in its address balance, which is how the faucet pays.
 
 The November run on devnet is in the git history of this file (6 November 2026).
 
@@ -62,13 +65,14 @@ The November run on devnet is in the git history of this file (6 November 2026).
 - **Size.** A post-quantum transaction is about 5 KB larger. Fine for a user transaction; think twice for anything that batches many signatures.
 - **Signatures are randomized.** Signing the same bytes twice gives two different valid signatures (hedged signing).
 - **Order matters.** `address_alias::enable` and `add` cannot share a transaction. Remove the classic key only after the quantum-safe key has signed successfully as the account.
+- **Multisig in the SDK.** `MultiSigPublicKey.getSigner()` is typed for one signer although it takes several; the app builds `new MultiSigSigner(pk, [classic, quantum])` instead. Devnet also has `reject_mldsa65_in_legacy_multisig` on, which refuses ML-DSA-65 only in the legacy multisig format; the SDK builds the current one.
 - **Same phrase, same addresses on both networks.** Switching network reloads the page; balances and aliases are separate per network.
 - **Keys live in localStorage.** Fine for test networks, never for real funds. Clearing site data loses the phrase.
 
 ## Code map
 
 - `src/lib/keys.ts`: one phrase, two keys; importing a classic `suiprivkey`
-- `src/lib/sui.ts`: network choice (testnet default, devnet), gRPC client, alias helpers (`enable`, `add`, `remove`, derived `AddressAliases` id), `signAndRun`, the v3 faucet, live `mldsa65_auth` check over GraphQL
+- `src/lib/sui.ts`: network choice (testnet default, devnet), gRPC client, alias helpers (`enable`, `add`, `remove`, derived `AddressAliases` id), `signAndRun`, the v3 faucet, the 2-of-2 multisig, live `mldsa65_auth` check over GraphQL
 - `src/lib/faucet.worker.ts`: the faucet's proof of work, off the main thread
 - `src/App.tsx`: the UI
 - `scripts/e2e-browser.ts`: end-to-end run
