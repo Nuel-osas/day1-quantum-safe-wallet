@@ -37,7 +37,7 @@ export default function App() {
 				<div className="netswitch" role="group" aria-label="Network" data-testid="network">
 					{NETWORKS.map((n) => (
 						<button key={n} className={n === NETWORK ? 'on' : ''} aria-pressed={n === NETWORK} onClick={() => n !== NETWORK && switchNetwork(n)}>
-							{n === NETWORK && <span className="dot" />} Sui {n}
+							{n === NETWORK && <span className="dot" />} <span className="net-sui">Sui </span>{n}
 						</button>
 					))}
 				</div>
