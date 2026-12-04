@@ -65,7 +65,7 @@ The November run on devnet is in the git history of this file (6 November 2026).
 - **Size.** A post-quantum transaction is about 5 KB larger. Fine for a user transaction; think twice for anything that batches many signatures.
 - **Signatures are randomized.** Signing the same bytes twice gives two different valid signatures (hedged signing).
 - **Order matters.** `address_alias::enable` and `add` cannot share a transaction. Remove the classic key only after the quantum-safe key has signed successfully as the account.
-- **Multisig in the SDK.** `MultiSigPublicKey.getSigner()` is typed for one signer although it takes several; the app builds `new MultiSigSigner(pk, [classic, quantum])` instead. Devnet also has `reject_mldsa65_in_legacy_multisig` on, which refuses ML-DSA-65 only in the legacy multisig format; the SDK builds the current one.
+- **Multisig in the SDK.** `MultiSigPublicKey.getSigner()` is typed for one signer although it takes several; the app builds `new MultiSigSigner(pk, [classic, quantum])` instead. Devnet also has `reject_mldsa65_in_legacy_multisig` on, which refuses ML-DSA-65 only in the legacy multisig format; the SDK builds the current one, and the full flow including the multisig passed on devnet on 4 December (multisig send `ALsbgE3EYCoVxU5DPmeM7xzK1WvCNKKcLe3Kz1cAzC9u`, funded by the in-app faucet in 42 seconds).
 - **Same phrase, same addresses on both networks.** Switching network reloads the page; balances and aliases are separate per network.
 - **Keys live in localStorage.** Fine for test networks, never for real funds. Clearing site data loses the phrase.
 
