@@ -1,16 +1,41 @@
-// Shared by the browser app, the faucet function and the scripts. Devnet only: ML-DSA-65
-// (mldsa65_auth) is not enabled on testnet or mainnet yet.
+// Shared by the browser app and the scripts. ML-DSA-65 (mldsa65_auth) is on for Sui testnet and
+// devnet and off for mainnet, so the app runs on testnet by default and offers devnet as a choice.
 import { bcs } from '@mysten/sui/bcs';
 import type { Signer } from '@mysten/sui/cryptography';
+import { getFaucetHost, requestSuiFromFaucetV3 } from '@mysten/sui/faucet';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
 import { Transaction } from '@mysten/sui/transactions';
 import { deriveObjectID, fromBase64, normalizeSuiAddress } from '@mysten/sui/utils';
 
-export const NETWORK = 'devnet' as const;
-export const GRPC_URL = 'https://fullnode.devnet.sui.io:443';
-export const EXPLORER = 'https://suiscan.xyz/devnet';
+export type Network = 'testnet' | 'devnet';
+export const NETWORKS: Network[] = ['testnet', 'devnet'];
+const NETWORK_KEY = 'qwallet-network';
+
+// The browser keeps the choice in localStorage (?network=devnet also works); scripts read SUI_NETWORK.
+// Anything unknown falls back to testnet.
+function pickNetwork(): Network {
+	const fromUrl = typeof location !== 'undefined' ? new URLSearchParams(location.search).get('network') : null;
+	let saved: string | null = null;
+	try { saved = typeof localStorage !== 'undefined' ? localStorage.getItem(NETWORK_KEY) : null; } catch {}
+	const fromEnv = typeof process !== 'undefined' ? process.env?.SUI_NETWORK : undefined;
+	const n = fromUrl ?? saved ?? fromEnv;
+	return n === 'devnet' ? 'devnet' : 'testnet';
+}
+export const NETWORK: Network = pickNetwork();
+
+// Same phrase, same addresses on both networks; switching reloads so every client is rebuilt.
+export function switchNetwork(n: Network) {
+	try { localStorage.setItem(NETWORK_KEY, n); } catch {}
+	const url = new URL(location.href);
+	url.searchParams.delete('network');
+	location.replace(url.toString());
+}
+
+export const GRPC_URL = `https://fullnode.${NETWORK}.sui.io:443`;
+export const EXPLORER = `https://suiscan.xyz/${NETWORK}`;
 export const txLink = (d: string) => `${EXPLORER}/tx/${d}`;
 export const acctLink = (a: string) => `${EXPLORER}/account/${a}`;
+export const faucetPage = (a: string) => `https://faucet.sui.io/?address=${a}`;
 
 export const client = new SuiGrpcClient({ network: NETWORK, baseUrl: GRPC_URL });
 
@@ -85,12 +110,45 @@ export async function signAndRun(sender: string, signer: Signer, build: (tx: Tra
 	};
 }
 
+// Sui's faucet (v3) asks for a small proof of work first, then pays 1 SUI into the address
+// balance. It sends CORS headers, so no server is needed. In the browser the work runs in a Web
+// Worker (seconds to a couple of minutes); in Node (scripts) it runs inline.
+export type FaucetPaid = { digest: string; amountMist: string };
+export async function faucet(recipient: string): Promise<FaucetPaid> {
+	const host = getFaucetHost(NETWORK);
+	const to = normalizeSuiAddress(recipient);
+	const explain = (msg: string) =>
+		/Too many|429/i.test(msg)
+			? new Error(`The ${NETWORK} faucet is rate limiting this connection. Use faucet.sui.io, or import a funded ${NETWORK} key.`)
+			: new Error(`Faucet: ${msg}`);
+	if (typeof Worker === 'undefined') {
+		try {
+			const r = await requestSuiFromFaucetV3({ host, recipient: to, timeout: 300_000 });
+			return { digest: r.digest, amountMist: r.amountMist };
+		} catch (e) {
+			throw explain(e instanceof Error ? e.message : String(e));
+		}
+	}
+	const worker = new Worker(new URL('./faucet.worker.ts', import.meta.url), { type: 'module' });
+	try {
+		const out = await new Promise<{ ok: boolean; digest?: string; amountMist?: string; error?: string }>((resolve, reject) => {
+			worker.onmessage = (e) => resolve(e.data);
+			worker.onerror = (e) => reject(new Error(e.message || 'the faucet worker failed'));
+			worker.postMessage({ host, recipient: to });
+		});
+		if (!out.ok) throw explain(out.error ?? 'unknown error');
+		return { digest: out.digest!, amountMist: out.amountMist! };
+	} finally {
+		worker.terminate();
+	}
+}
+
 export type Flag = { network: string; protocol: number | null; mldsa: boolean | null };
 
 // Read the post-quantum switch straight from each network. A failed read is unknown (null), not "off".
 export async function readPqFlags(): Promise<Flag[]> {
 	return Promise.all(
-		['devnet', 'testnet', 'mainnet'].map(async (network) => {
+		['testnet', 'devnet', 'mainnet'].map(async (network) => {
 			try {
 				const r = await fetch(`https://graphql.${network}.sui.io/graphql`, {
 					method: 'POST',

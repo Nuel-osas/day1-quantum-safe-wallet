@@ -1,5 +1,5 @@
 // One seed phrase, two keys. Today's wallets derive Ed25519 at m/44'/784'; ML-DSA-65 derives
-// from the same phrase at m/94'/784'. Devnet demo only: the phrase lives in localStorage.
+// from the same phrase at m/94'/784'. Test networks only: the phrase lives in localStorage.
 import { decodeSuiPrivateKey, type Keypair } from '@mysten/sui/cryptography';
 import { Ed25519Keypair } from '@mysten/sui/keypairs/ed25519';
 import { MLDSA65Keypair } from '@mysten/sui/keypairs/mldsa65';
@@ -28,7 +28,7 @@ export function keysFrom(saved: Saved): Keys {
 	};
 }
 
-// Bring an existing devnet account: any suiprivkey the CLI or a wallet exports.
+// Bring an existing testnet or devnet account: any suiprivkey the CLI or a wallet exports.
 export function fromSecret(secret: string): Keypair {
 	const { scheme, secretKey } = decodeSuiPrivateKey(secret.trim());
 	if (scheme === 'ED25519') return Ed25519Keypair.fromSecretKey(secretKey);
