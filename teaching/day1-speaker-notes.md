@@ -1,15 +1,17 @@
 # Day 1 Speaker Notes: Quantum-Safe Sui
 
-Keys, Dollars and Bitcoin, Day 1, SuiHub Lagos. Deck: teaching/Day1_Quantum_Safe_Sui.pptx (14 slides, rebuilt with `pnpm slides`). App: https://day1-quantum-safe-wallet.vercel.app. Repo: https://github.com/Nuel-osas/day1-quantum-safe-wallet.
+Day 1, SuiHub Lagos, December 2026. Deck: teaching/Day1_Quantum_Safe_Sui.pptx (14 slides, rebuilt with `pnpm slides`). App: https://day1-quantum-safe-wallet.vercel.app. Repo: https://github.com/Nuel-osas/day1-quantum-safe-wallet.
 
 Framing to keep all day: quantum computers threaten the elliptic-curve keys every major chain uses. No machine can do it today. Sui is early with a way out; it is not at risk because of something it did.
 
+What changed since the November class, for anyone who was there: post-quantum signing moved from devnet to testnet (protocol 143, late November), an ML-DSA-65 key now works as a multisig member (card 03 in the app), and the faucet asks for a proof of work, which the app solves in the tab.
+
 ## Before class
 
-- Run `APP_URL=https://day1-quantum-safe-wallet.vercel.app pnpm e2e` on the morning of class. Devnet is wiped from time to time; if the slide 12 digests have gone, paste in the new ones from scripts/.e2e-result.json and rebuild the deck.
-- Check the flag: the network check card in the app, or the protocolConfigs query on slide 9. On 9 Nov 2026: devnet 141 on, testnet 140 off, mainnet 141 off.
+- Run `APP_URL=https://day1-quantum-safe-wallet.vercel.app pnpm e2e` on the morning of class. It funds a fresh classic address with 0.2 testnet SUI from your Sui CLI (the CLI must be on testnet with some SUI), then clicks every step. If anything differs from slide 12, paste the new digests from scripts/.e2e-result.json and rebuild the deck.
+- Check the flag: the network check card in the app, or the protocolConfigs query on slide 9. On 4 Dec 2026: testnet 144 on, devnet 145 on, mainnet 144 off.
 - Students need Node 22+, pnpm and a browser. No wallet extension and no environment variables.
-- The devnet faucet rate-limits by IP. Plan one classic account per pair, with faucet.sui.io as the fallback.
+- Funding a full room: the Faucet button takes from a few seconds to two minutes per request (6 s and 42 s in our runs) and the faucet limits by IP. Plan pairs, point people at faucet.sui.io, and keep a few SUI on your CLI to send with `sui client send-funds --to <address> --amount 200000000 --from-address-balance` to anyone stuck.
 
 ## Run of show (about two hours)
 
@@ -19,14 +21,14 @@ Framing to keep all day: quantum computers threaten the elliptic-curve keys ever
 | 5 to 6 | 15 | Part 2: every Sui key type, ML-DSA-65 against Ed25519 |
 | 7 to 9 | 20 | Part 3: migrations before, how Sui solves it, where it is live |
 | 10 to 12 | 30 | Part 4: Path A (new key), Path B (keep the address), proof, live in the app |
-| 13 | 30 | Everyone runs Q-Wallet in pairs; the gotchas as they hit them |
+| 13 | 30 | Everyone runs Q-Wallet in pairs on testnet, then the multisig card; the gotchas as they hit them |
 | 14 | 5 | Take home, Day 2 preview |
 
 
 ## 01. q-wallet: Quantum-Safe Sui
 
 EXPLAIN
-Four parts today. One: what a quantum computer is and what it breaks. Two: the key types we sign with and how they differ. Three: how the world has handled migrations like this before, and how Sui does it. Four: hands on, a quantum-safe key and a wallet that moves onto it. Say early and plainly: this is not about Sui being at risk. Every major chain uses the same curves, and Sui is early with a way out.
+Four parts today. One: what a quantum computer is and what it breaks. Two: the key types we sign with and how they differ. Three: how the world has handled migrations like this before, and how Sui does it. Four: hands on, a quantum-safe key and a wallet that moves onto it. Say early and plainly: this is not about Sui being at risk. Every major chain uses the same curves, and Sui is early with a way out. For anyone who came in November: it has moved from devnet to testnet, and an ML-DSA-65 key can now sit in a multisig; both are in the app.
 
 SHOW / DO
 Open https://day1-quantum-safe-wallet.vercel.app on the projector and leave it on the onboarding screen. Ask everyone to clone https://github.com/Nuel-osas/day1-quantum-safe-wallet and run pnpm install while you talk. Node 22 or newer and pnpm.
@@ -106,7 +108,7 @@ https://csrc.nist.gov/pubs/fips/204/final ; https://csrc.nist.gov/pubs/fips/205/
 ## 05. Every key type Sui accepts
 
 EXPLAIN
-Sui is unusually flexible: one chain, seven ways to authorise a transaction. Each signature starts with a flag byte. Today only flag 7 is quantum safe. A multisig is as strong as the keys it requires; Mysten's blog describes a two-of-two multisig that needs both a classical and a post-quantum signature, a useful bridge while wallets catch up.
+Sui is unusually flexible: one chain, seven ways to authorise a transaction. Each signature starts with a flag byte. Today only flag 7 is quantum safe. A multisig is as strong as the keys it requires; Mysten's blog describes a two-of-two multisig that needs both a classical and a post-quantum signature, a useful bridge while wallets catch up. On testnet an ML-DSA-65 key works as a multisig member today, and Q-Wallet's card 03 builds exactly that two-of-two.
 
 SHOW / DO
 Open src/lib/sui.ts or the SDK file cryptography/signature-scheme: SIGNATURE_SCHEME_TO_FLAG lists exactly these.
@@ -126,7 +128,7 @@ REFERENCES
 ## 06. ML-DSA-65 against Ed25519
 
 EXPLAIN
-ML-DSA is the lattice signature NIST standardised as FIPS 204; 65 is the middle parameter set, NIST level 3, which Sui chose over the cheaper level. What you back up does not change: a 32-byte seed, from the same phrase. The price is size: a Sui transaction carries flag, signature and public key, 5,262 bytes against 97. Mysten measured verification at parity with today, so validators are not slowed down.
+ML-DSA is the lattice signature NIST standardised as FIPS 204; 65 is the middle parameter set, NIST level 3, which Sui chose over the cheaper level. What you back up does not change: a 32-byte seed, from the same phrase. The price is size: a Sui transaction carries flag, signature and public key, 5,262 bytes against 97. Mysten measured verification at parity with today, so validators are not slowed down. In a multisig the ML-DSA-65 part dominates: our two-of-two with one Ed25519 and one ML-DSA-65 signature was 5,370 bytes on testnet.
 
 SHOW / DO
 After the first post-quantum send in the app, the size bar shows 97 B against the 5,262 B it measured from the real signature.
@@ -166,7 +168,7 @@ shattered.io and the Chromium SHA-1 deprecation (Chrome 56, Jan 2017) ; BIP-360 
 ## 08. How Sui solves it
 
 EXPLAIN
-Sui adds ML-DSA-65 as a native key type, derived from the phrase people already have, and address aliases let an existing address accept the new key and drop the old one. It is opt-in: nothing moves until the owner signs. For the most valuable assets, Mysten plans SLH-DSA vaults checked in Move, hash-based and very conservative. In reserve, a Mysten paper shows how an EdDSA owner could prove they know their seed in zero knowledge, which works even for exposed keys; Mysten calls it a killswitch, not a launch feature. This builds on key rotation you may have seen with us: multisig, zkLogin, and October's passkeys with aliases.
+Sui adds ML-DSA-65 as a native key type, derived from the phrase people already have, and address aliases let an existing address accept the new key and drop the old one. It is opt-in: nothing moves until the owner signs. For the most valuable assets, Mysten plans SLH-DSA vaults checked in Move, hash-based and very conservative; on 4 December 2026 no network had an SLH-DSA flag yet. In reserve, a Mysten paper shows how an EdDSA owner could prove they know their seed in zero knowledge, which works even for exposed keys; Mysten calls it a killswitch, not a launch feature. This builds on key rotation you may have seen with us: multisig, zkLogin, and October's passkeys with aliases.
 
 SHOW / DO
 Draw an address with a list of keys behind it. Add Q. Remove X. The address never moves.
@@ -183,10 +185,10 @@ Where can you use it today?
 REFERENCES
 https://www.sui.io/blog/suis-post-quantum-signature-schemes ; https://eprint.iacr.org/2025/1368 (Baldimtsi, Chalkias, Roy, Sedaghat; FC 2026)
 
-## 09. Live status: devnet only, for now
+## 09. Live status: testnet now, mainnet next
 
 EXPLAIN
-Sui ships post-quantum signing behind a protocol feature flag: on for devnet, off for testnet and mainnet. Mainnet moved to protocol 141 in early November and the flag stayed off, so check the flag, not the version. Mysten's plan: testnet by the end of 2026, mainnet in the first quarter of 2027 at the latest, subject to audits. Even then nothing switches by itself; each account opts in.
+Sui ships post-quantum signing behind a protocol feature flag. It started on devnet, and in late November 2026 testnet switched it on with protocol 143, for single accounts and as a multisig member. Mainnet is on protocol 144 with the flag still off, so check the flag, not the version. Mainnet is targeted for early 2027, subject to audits. Even then nothing switches by itself; each account opts in. Devnet has one more flag, reject_mldsa65_in_legacy_multisig, which refuses ML-DSA-65 only in the old multisig format.
 
 SHOW / DO
 The network check card in the app runs this query live against all three networks. If it says unknown, the request failed; that is not the same as off.
@@ -209,7 +211,7 @@ EXPLAIN
 deriveKeypair takes the phrase and an optional path. Ed25519 defaults to m/44'/784'/0'/0'/0', the path Sui wallets use. MLDSA65Keypair defaults to m/94'/784'/0'/0'/0'. Q has its own address, because an address is a hash of the flag and the public key. Path A suits new users and new treasuries: start on Q and there is nothing to migrate. Path B is for addresses you want to keep.
 
 SHOW / DO
-Click Create a new wallet in the app. Two addresses appear: X, the classic key, and Q, the quantum-safe key. Fund X from the faucet, fund Q from X, then send with Q and watch the size bar.
+Click Create a new wallet in the app; the header says Sui testnet. Two addresses appear: X, the classic key, and Q, the quantum-safe key. Fund X (the Faucet button solves a proof of work in the tab, from seconds to two minutes; faucet.sui.io is the other way), fund Q from X, then send with Q and watch the size bar.
 
 ASK THE ROOM
 Both keys come from the same phrase. If the phrase leaks, what happens?
@@ -235,7 +237,7 @@ ASK THE ROOM
 What happens if you run step 4 before step 3 and Q turns out to be wrong or lost?
 
 EXPECTED ANSWER
-X is locked for good: the only key on its list is one you cannot use. Q-Wallet allows Retire as soon as Q is listed, fine for a devnet class. A production wallet should require a successful signature from Q as X first.
+X is locked for good: the only key on its list is one you cannot use. Q-Wallet allows Retire as soon as Q is listed, fine for a class on a test network. A production wallet should require a successful signature from Q as X first.
 
 TRANSITION
 Proof that it worked.
@@ -246,16 +248,16 @@ sui::address_alias (enable, add, remove) ; src/lib/sui.ts
 ## 12. Proof: the run on the live site
 
 EXPLAIN
-Every row is a real devnet transaction from the live site. X is an Ed25519 address and Q an ML-DSA-65 address. The last row is the moment of the lesson: after retirement the old key cannot sign for its own address any more.
+Every row is a real testnet transaction from the live site. X is an Ed25519 address, Q an ML-DSA-65 address, and M the two-of-two multisig of both keys. The last row is the moment of the lesson: after retirement the old key cannot sign for its own address any more. In November this ran on devnet; same code path, now on testnet.
 
 SHOW / DO
-Open one ML-DSA-65 transaction on a devnet explorer and point at the signature size. Then run pnpm e2e yourself and compare.
+Open one ML-DSA-65 transaction on suiscan.xyz/testnet and point at the signature size. Then run pnpm e2e yourself and compare.
 
 ASK THE ROOM
-Devnet is reset from time to time. What happens to these digests?
+In November these digests were on devnet. Why does it matter that they are on testnet now?
 
 EXPECTED ANSWER
-They disappear from explorers. That is why the speaker notes say to rerun the e2e on the morning of class and replace them if needed.
+Devnet is wiped from time to time, so a proof there can vanish. Testnet keeps its history, and it is the network apps stage on before mainnet, so this is the last stop before real users.
 
 TRANSITION
 What will bite you, and how to run it yourself.
@@ -266,10 +268,10 @@ https://day1-quantum-safe-wallet.vercel.app ; scripts/.e2e-result.json
 ## 13. Run Q-Wallet, and what will bite you
 
 EXPLAIN
-Everyone runs it on their own laptop. Keys stay in the browser and the app talks straight to the devnet full node over gRPC. api/faucet.ts exists only because the devnet faucet sends no CORS headers; it holds no keys. The six gotchas on the right all came up while building and running Q-Wallet.
+Everyone runs it on their own laptop. Keys stay in the browser and the app talks straight to the testnet full node over gRPC, and to the faucet, which now sends CORS headers, so November's faucet relay is gone. The faucet hands out a proof-of-work puzzle before it pays; the app solves it in the tab. Faucet SUI lands in the address balance, not as a coin, and the app still pays gas from it. The six gotchas on the right all came up while building and running Q-Wallet.
 
 SHOW / DO
-Do the clicks live on the projector, saying which key signs each time. Then the room repeats it in pairs, one funded account per pair if the faucet rate-limits.
+Do the clicks live on the projector, saying which key signs each time. Then the room repeats it in pairs. If the faucet is slow or limits the room, send testnet SUI to a few classic addresses yourself (sui client send-funds) and let pairs share.
 
 ASK THE ROOM
 Which of the six would cost a real user their account?
@@ -298,4 +300,4 @@ EXPECTED ANSWER
 Long-lived, high-value keys first: treasuries, upgrade authority holders, multisig members. User wallets follow once wallets support the key type.
 
 TRANSITION
-Day 2: native USDC with CCTP V2. We build our own bridge, with a fee and with gas we pay for our users.
+Day 2: what changed on Sui. The latest protocol upgrades, the new 1 SUI publish charge, and what they mean for your code.
