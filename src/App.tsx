@@ -2,7 +2,8 @@ import { useCallback, useEffect, useState } from 'react';
 import type { Keypair } from '@mysten/sui/cryptography';
 import { isValidSuiAddress, normalizeSuiAddress } from '@mysten/sui/utils';
 import {
-	acctLink, aliasAdd, aliasEnable, aliasRemove, fromMist, readAliasState, readPqFlags, signAndRun, suiBalance, toMist, txLink,
+	NETWORK, NETWORKS, acctLink, aliasAdd, aliasEnable, aliasRemove, faucet, faucetPage, fromMist, readAliasState, readPqFlags,
+	signAndRun, suiBalance, switchNetwork, toMist, txLink,
 	type AliasState, type Flag, type Sent,
 } from './lib/sui';
 import { fromSecret, keysFrom, newPhrase, store, type Keys } from './lib/keys';
@@ -11,12 +12,6 @@ const short = (a: string) => `${a.slice(0, 8)}...${a.slice(-6)}`;
 const REPO = 'https://github.com/Nuel-osas/day1-quantum-safe-wallet';
 type Log = { label: string; digest: string; ok: boolean; bytes: number };
 type Guard = (label: string, fn: () => Promise<void>) => Promise<void>;
-
-async function faucet(address: string) {
-	const r = await fetch('/api/faucet', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address }) });
-	const j = await r.json().catch(() => ({}));
-	if (!r.ok || j.error) throw new Error(j.error ?? `Faucet failed (${r.status})`);
-}
 
 export default function App() {
 	const [keys, setKeys] = useState<Keys | null>(() => {
@@ -38,7 +33,13 @@ export default function App() {
 		<div className="page">
 			<header className="top">
 				<div className="brand"><img src="/favicon.svg" alt="" /> Q-Wallet</div>
-				<span className="net"><span className="dot" /> Sui devnet</span>
+				<div className="netswitch" role="group" aria-label="Network" data-testid="network">
+					{NETWORKS.map((n) => (
+						<button key={n} className={n === NETWORK ? 'on' : ''} aria-pressed={n === NETWORK} onClick={() => n !== NETWORK && switchNetwork(n)}>
+							{n === NETWORK && <span className="dot" />} Sui {n}
+						</button>
+					))}
+				</div>
 			</header>
 			{error && (
 				<div className="banner" data-testid="error">
@@ -48,7 +49,7 @@ export default function App() {
 			)}
 			{!keys ? <Onboarding guard={guard} setKeys={setKeys} /> : <Wallet keys={keys} guard={guard} record={record} log={log} setKeys={setKeys} />}
 			<footer className="foot">
-				<span>SuiHub Lagos · Day 1 · ML-DSA-65 + address aliases · devnet</span>
+				<span>SuiHub Lagos · Day 1 · ML-DSA-65 + address aliases · {NETWORK}</span>
 				<a href={REPO} target="_blank">Source</a>
 			</footer>
 			{busy && <div className="toast" data-testid="busy"><span className="spin" />{busy}...</div>}
@@ -96,7 +97,7 @@ function Onboarding({ guard, setKeys }: { guard: Guard; setKeys: (k: Keys) => vo
 				</div>
 				<div className="steps">
 					<div><span className="n">01</span><h3>Two keys, one phrase</h3><p>Ed25519 at m/44'/784', ML-DSA-65 at m/94'/784'.</p></div>
-					<div><span className="n">02</span><h3>Send post-quantum</h3><p>A 5,262-byte signature the chain verifies today, on devnet.</p></div>
+					<div><span className="n">02</span><h3>Send post-quantum</h3><p>A 5,262-byte signature the chain verifies today, on testnet.</p></div>
 					<div><span className="n">03</span><h3>Upgrade in place</h3><p>Add the new key as an alias, retire the old one. Same address.</p></div>
 				</div>
 			</section>
@@ -110,8 +111,8 @@ function Onboarding({ guard, setKeys }: { guard: Guard; setKeys: (k: Keys) => vo
 			</section>
 			<section className="card">
 				<span className="eyebrow">[ Bring your own account ]</span>
-				<h2>Upgrade an existing devnet key</h2>
-				<p className="lede">Paste a <code>suiprivkey</code> from the CLI (<code>sui keytool export</code>). A fresh phrase is made for the quantum-safe key. Devnet only: never paste a real key.</p>
+				<h2>Upgrade an existing {NETWORK} key</h2>
+				<p className="lede">Paste a <code>suiprivkey</code> from the CLI (<code>sui keytool export</code>) for an account that already holds {NETWORK} SUI. A fresh phrase is made for the quantum-safe key. Test networks only: never paste a mainnet key.</p>
 				<label className="field"><span>Classic secret key</span>
 					<input className="mono" type="password" value={secret} onChange={(e) => setSecret(e.target.value)} placeholder="suiprivkey1..." />
 				</label>
@@ -167,7 +168,7 @@ function Wallet({ keys, guard, record, log, setKeys }: { keys: Keys; guard: Guar
 				<section className="card balance">
 					<div className="card-head" style={{ marginBottom: 0 }}>
 						<span className="eyebrow">[ Your keys ]</span>
-						<button className="icon" onClick={() => refresh()}>Refresh</button>
+						<button className="icon" data-testid="refresh" onClick={() => refresh()}>Refresh</button>
 					</div>
 					<ul className="keys mt">
 						<li>
@@ -180,7 +181,10 @@ function Wallet({ keys, guard, record, log, setKeys }: { keys: Keys; guard: Guar
 									{classicRetired && <span className="tag warn">key retired</span>}
 								</div>
 							</div>
-							<button className="icon" data-testid="fund-classic" onClick={() => guard('Asking the devnet faucet', async () => { await faucet(X); setTimeout(() => refresh(), 4000); })}>Faucet</button>
+							<div className="fund">
+								<button className="icon" data-testid="fund-classic" disabled={classicRetired} title={`Solve the ${NETWORK} faucet's proof of work in this tab, then receive 1 SUI`} onClick={() => guard(`Solving the ${NETWORK} faucet's proof of work (up to a couple of minutes)`, async () => { await faucet(X); setTimeout(() => refresh(), 2000); })}>Faucet</button>
+								<a className="icon" data-testid="faucet-page" href={faucetPage(X)} target="_blank" title="Open faucet.sui.io for this address">faucet.sui.io</a>
+							</div>
 						</li>
 						<li className="me">
 							<span className="kicon">Q</span>
@@ -196,11 +200,14 @@ function Wallet({ keys, guard, record, log, setKeys }: { keys: Keys; guard: Guar
 							})}>Fund</button>
 						</li>
 					</ul>
+					{bal.x === 0n && !classicRetired && (
+						<p className="hint mt-s" data-testid="fund-hint">Fund the classic address first: press Faucet (it solves a proof of work in this tab), open faucet.sui.io, or send it {NETWORK} SUI from any wallet.</p>
+					)}
 					<div className="row mt">
 						<button className="chip" onClick={() => setShowPhrase((v) => !v)}>{showPhrase ? 'Hide' : 'Show'} seed phrase</button>
 						<button className="chip" onClick={() => { store.clear(); setKeys(null); }}>Sign out</button>
 					</div>
-					{showPhrase && <div className="secret">Devnet only. Both keys come from this phrase{keys.imported ? ' (the classic key was imported separately)' : ''}.<code data-testid="mnemonic">{keys.mnemonic}</code></div>}
+					{showPhrase && <div className="secret">Test networks only. Both keys come from this phrase{keys.imported ? ' (the classic key was imported separately)' : ''}.<code data-testid="mnemonic">{keys.mnemonic}</code></div>}
 				</section>
 
 				<section className="card">

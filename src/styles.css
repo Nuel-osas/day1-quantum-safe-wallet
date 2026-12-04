@@ -251,3 +251,11 @@ code { font: 12.5px var(--mono); background: var(--bg-2); border: 1px solid var(
 .keys a.mono { font-size: 12.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
 .result .hint { overflow-wrap: anywhere; }
 .actions button { white-space: normal; text-align: left; line-height: 1.3; }
+
+/* network switch and funding options */
+.netswitch { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; padding: 3px; gap: 2px; }
+.netswitch button { display: inline-flex; align-items: center; gap: 8px; font: 500 12px/1 var(--mono); letter-spacing: 1.5px; text-transform: uppercase; color: var(--muted); background: transparent; border: 0; border-radius: 999px; padding: 7px 12px; cursor: pointer; box-shadow: none; }
+.netswitch button.on { color: var(--ink); background: color-mix(in srgb, var(--good) 12%, transparent); cursor: default; }
+.fund { display: flex; flex-direction: column; gap: 6px; align-items: stretch; }
+.fund a.icon { display: inline-flex; justify-content: center; padding: 7px 10px; font: 500 12.5px/1 var(--sans); border-radius: 9px; color: var(--muted); border: 1px solid var(--line); text-decoration: none; white-space: nowrap; }
+.fund a.icon:hover { color: var(--ink); background: var(--card-2); border-color: var(--line-2); }
