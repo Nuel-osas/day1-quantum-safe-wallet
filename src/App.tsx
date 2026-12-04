@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { Keypair } from '@mysten/sui/cryptography';
+import { MultiSigSigner } from '@mysten/sui/multisig';
 import { isValidSuiAddress, normalizeSuiAddress } from '@mysten/sui/utils';
 import {
-	NETWORK, NETWORKS, acctLink, aliasAdd, aliasEnable, aliasRemove, faucet, faucetPage, fromMist, readAliasState, readPqFlags,
+	NETWORK, NETWORKS, acctLink, aliasAdd, aliasEnable, aliasRemove, faucet, faucetPage, fromMist, quantumMultisig, readAliasState, readPqFlags,
 	signAndRun, suiBalance, switchNetwork, toMist, txLink,
 	type AliasState, type Flag, type Sent,
 } from './lib/sui';
@@ -159,7 +160,7 @@ function Wallet({ keys, guard, record, log, setKeys }: { keys: Keys; guard: Guar
 		{ label: 'Sent as the account', done: sentAsX || classicRetired },
 		{ label: 'Classic key retired', done: classicRetired },
 	];
-	const pqSends = log.filter((l) => l.ok && l.bytes > 1000);
+	const pqSends = log.filter((l) => l.ok && l.bytes > 1000 && !l.label.includes('multisig'));
 	const lastPq = pqSends[0]?.bytes ?? 5262;
 
 	return (
@@ -306,10 +307,61 @@ function Wallet({ keys, guard, record, log, setKeys }: { keys: Keys; guard: Guar
 					{proof && <p className="result" data-testid="proof"><span className={proof.startsWith('Unexpected') ? 'tag warn' : 'tag good'}>{proof.startsWith('Unexpected') ? 'Still valid' : 'Old key refused'}</span> <span className="hint">{proof.slice(0, 220)}</span></p>}
 					<p className="hint mt-s">Steps 1 and 2 are signed by the classic key. Steps 3 and 4 are signed by ML-DSA-65 as the classic address: that is the alias at work.</p>
 				</section>
+				<Multisig keys={keys} guard={guard} record={record} qBalance={bal.q} refresh={refresh} />
 				<NetworkCheck />
 				<Lookup />
 			</div>
 		</div>
+	);
+}
+
+// Bonus: ML-DSA-65 as a member of a multisig. 2-of-2 with the classic key, so both sign every transaction.
+// MultiSigSigner directly: the SDK's getSigner() is typed for one signer although it takes several.
+function Multisig({ keys, guard, record, qBalance, refresh }: { keys: Keys; guard: Guard; record: (l: string, s: Sent) => void; qBalance: bigint | null; refresh: () => Promise<void> }) {
+	const pk = quantumMultisig(keys.classic.getPublicKey(), keys.quantum.getPublicKey());
+	const M = pk.toSuiAddress();
+	const Q = keys.quantum.toSuiAddress();
+	const [bal, setBal] = useState<bigint | null>(null);
+	const [last, setLast] = useState<number | null>(null);
+	const load = useCallback(() => suiBalance(M).then(setBal).catch(() => setBal(null)), [M]);
+	useEffect(() => { load(); }, [load]);
+	const step = async (label: string, sender: string, signer: Parameters<typeof signAndRun>[1], build: Parameters<typeof signAndRun>[2]) => {
+		const s = await signAndRun(sender, signer, build);
+		record(label, s);
+		// A load-balanced full node can answer a balance read from just behind the transaction; read again.
+		[1500, 4000, 8000].forEach((ms) => setTimeout(() => { load(); refresh().catch(() => {}); }, ms));
+		if (!s.ok) throw new Error(`${label} failed: ${s.error}`);
+		return s;
+	};
+	return (
+		<section className="card">
+			<div className="card-head">
+				<span className="eyebrow">[ 03 / Quantum-safe multisig ]</span>
+				<span className="tag">2 of 2</span>
+			</div>
+			<h2>ML-DSA-65 as a multisig member</h2>
+			<p className="lede">A multisig address made from your classic key and your quantum-safe key, both required. A treasury can add a post-quantum signer the same way.</p>
+			<ul className="keys mt">
+				<li className="me">
+					<span className="kicon">M</span>
+					<div className="kbody">
+						<a className="mono" data-testid="multisig" href={acctLink(M)} target="_blank" title={M}>{M}</a>
+						<div className="tags"><span className="tag plain">Ed25519 + ML-DSA-65</span><span className="tag plain">{fromMist(bal ?? 0n)} SUI</span></div>
+					</div>
+					<button className="icon" data-testid="refresh-multisig" onClick={() => load()}>Refresh</button>
+				</li>
+			</ul>
+			<div className="actions mt">
+				<button data-testid="fund-multisig" disabled={!qBalance} onClick={() => guard('Funding the multisig (ML-DSA-65 signs)', async () => {
+					await step('Fund multisig (quantum key signs)', Q, keys.quantum, (tx) => tx.transferObjects([tx.splitCoins(tx.gas, [20_000_000])], M));
+				})}>1. Fund it with 0.02 SUI from the quantum key</button>
+				<button data-testid="send-multisig" disabled={!bal} onClick={() => guard('Signing with both keys', async () => {
+					const s = await step('Send from multisig (Ed25519 + ML-DSA-65 sign)', M, new MultiSigSigner(pk, [keys.classic, keys.quantum]), (tx) => tx.transferObjects([tx.splitCoins(tx.gas, [1_000_000])], Q));
+					setLast(s.signatureBytes);
+				})}>2. Send from it with both signatures</button>
+			</div>
+			{last && <p className="hint mt-s" data-testid="multisig-size">Multisig signature on chain: {last.toLocaleString()} bytes, almost all of it the ML-DSA-65 part.</p>}
+		</section>
 	);
 }
 

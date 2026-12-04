@@ -1,9 +1,10 @@
 // Shared by the browser app and the scripts. ML-DSA-65 (mldsa65_auth) is on for Sui testnet and
 // devnet and off for mainnet, so the app runs on testnet by default and offers devnet as a choice.
 import { bcs } from '@mysten/sui/bcs';
-import type { Signer } from '@mysten/sui/cryptography';
+import type { PublicKey, Signer } from '@mysten/sui/cryptography';
 import { getFaucetHost, requestSuiFromFaucetV3 } from '@mysten/sui/faucet';
 import { SuiGrpcClient } from '@mysten/sui/grpc';
+import { MultiSigPublicKey } from '@mysten/sui/multisig';
 import { Transaction } from '@mysten/sui/transactions';
 import { deriveObjectID, fromBase64, normalizeSuiAddress } from '@mysten/sui/utils';
 
@@ -93,7 +94,7 @@ export type Sent = { digest: string; ok: boolean; error: string | null; signatur
 
 // Build with `sender`, sign with `signer`. When the signer is an alias of the sender, the
 // validator accepts it because the signer's address is in the sender's AddressAliases list.
-export async function signAndRun(sender: string, signer: Signer, build: (tx: Transaction) => void): Promise<Sent> {
+export async function signAndRun(sender: string, signer: Pick<Signer, 'signTransaction'>, build: (tx: Transaction) => void): Promise<Sent> {
 	const tx = new Transaction();
 	tx.setSender(sender);
 	build(tx);
@@ -141,6 +142,15 @@ export async function faucet(recipient: string): Promise<FaucetPaid> {
 	} finally {
 		worker.terminate();
 	}
+}
+
+// A 2-of-2 multisig whose members are the classic key and the ML-DSA-65 key: both must sign.
+// ML-DSA-65 is accepted as a multisig member wherever mldsa65_auth is on.
+export function quantumMultisig(classic: PublicKey, quantum: PublicKey) {
+	return MultiSigPublicKey.fromPublicKeys({
+		threshold: 2,
+		publicKeys: [{ publicKey: classic, weight: 1 }, { publicKey: quantum, weight: 1 }],
+	});
 }
 
 export type Flag = { network: string; protocol: number | null; mldsa: boolean | null };
