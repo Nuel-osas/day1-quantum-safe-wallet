@@ -1,6 +1,7 @@
-// Day 1 deck: Quantum-Safe Sui (14 slides) and speaker notes. Run: pnpm slides
-// Flow: quantum basics -> key types -> how migrations went before and how Sui solves it ->
-// getting a quantum-safe key and wallet. First taught in November 2026 on devnet; refreshed for
+// Day 1 deck: Quantum-Safe Sui (18 slides) and speaker notes. Run: pnpm slides
+// Told as a story: the panic (Oct to Dec 2026) -> what is actually true -> how Sui answers it ->
+// the line -> building a quantum-safe key and wallet. Posts read from X with their dates and views,
+// prices from CoinGecko, both on 7 Dec 2026. First taught in November 2026 on devnet; refreshed for
 // December 2026, now on testnet. Facts checked 8 and 9 Nov and 4 Dec 2026; sources in each slide's
 // REFERENCES note. Live-run digests from APP_URL=<live site> pnpm e2e on testnet, 4 Dec 2026.
 const path = require('node:path');
@@ -12,6 +13,22 @@ const FIPS = 'https://csrc.nist.gov/pubs/fips/204/final';
 const SUI_PQ = 'https://www.sui.io/blog/suis-post-quantum-signature-schemes';
 const GOOGLE = 'https://research.google/pubs/securing-elliptic-curve-cryptocurrencies-against-quantum-vulnerabilities-resource-estimates-and-mitigations/';
 const EDDSA = 'https://eprint.iacr.org/2025/1368';
+const X = (user, id) => `https://x.com/${user}/status/${id}`;
+const POST = {
+	drake: X('cryptorover', '2108032540707856580'),
+	carter: X('natbrunell', '2115454826246979798'),
+	crash1: X('smckapildev', '2129094849773391900'),
+	crash2: X('_Fort_Knox', '2129324415749865642'),
+	saylor: X('saylor', '2128496979781058717'),
+	doom: X('RektUSD', '2108230221472375123'),
+	plan: X('BSCNews', '2085359273953886453'),
+	monday: X('EmanAbio', '2108622958348444001'),
+	first: X('DefiantNews', '2109981477735903255'),
+	btc: X('EmanAbio', '2110780503628681233'),
+	bench: X('suipiens', '2081268509276057631'),
+};
+const PRICES = 'https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=14 (and /coins/ethereum/), read 7 Dec 2026';
+const BIP360 = 'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki';
 const OUT = process.env.SLIDES_OUT || path.join(__dirname, 'Day1_Quantum_Safe_Sui.pptx');
 const NOTES = path.join(__dirname, 'day1-speaker-notes.md');
 
@@ -20,7 +37,7 @@ const d = createDeck({
 	subject: 'Day 1, SuiHub Lagos, December 2026',
 	footerLeft: 'QUANTUM-SAFE SUI · SUIHUB LAGOS',
 	footerRight: 'DAY 1 · Q-WALLET',
-	total: 14,
+	total: 18,
 	glow: path.join(assets, 'cover-glow.png'),
 });
 const { C, M, CW, text, mono, card } = d;
@@ -30,27 +47,72 @@ d.cover({
 	glyph: 'Q',
 	name: 'q-wallet',
 	subtitle: 'Quantum-Safe Sui',
-	blurb: 'What quantum computers break, what quantum safe means, and how Sui lets an account switch to a quantum-safe key without changing its address. Then we build it.',
+	blurb: 'Last week quantum fear crashed the market. Bitcoin says it can upgrade someday. Sui already lets an account switch to a quantum-safe key without changing its address. Then we build it.',
 	link: LIVE,
 	label: '[ DAY 1 · SUIHUB LAGOS · DECEMBER 2026 ]',
 	note: {
-		explain: 'Four parts today. One: what a quantum computer is and what it breaks. Two: the key types we sign with and how they differ. Three: how the world has handled migrations like this before, and how Sui does it. Four: hands on, a quantum-safe key and a wallet that moves onto it. Say early and plainly: this is not about Sui being at risk. Every major chain uses the same curves, and Sui is early with a way out. For anyone who came in November: it has moved from devnet to testnet, and an ML-DSA-65 key can now sit in a multisig; both are in the app.',
+		explain: 'Today is a story in four parts. One: the panic, from a warning in October to a crash last week. Two: what is actually true about quantum computers and keys. Three: how Sui answered, step by step, while everyone else argued. Four: we build it, a quantum-safe key and a wallet that moves onto it without changing its address. Say early and plainly: this is not about Sui being at risk. Every major chain uses the same curves, and Sui is early with a way out. For anyone who came in November: it has moved from devnet to testnet, and an ML-DSA-65 key can now sit in a multisig; both are in the app.',
 		show: `Open ${LIVE} on the projector and leave it on the onboarding screen. Ask everyone to clone ${REPO} and run pnpm install while you talk. Node 22 or newer and pnpm.`,
 		ask: 'Who has an address they would hate to change? An exchange deposit address, a payroll address, a treasury, a name people know?',
 		answer: 'Most of the room. Moving to a new address breaks every place it is written down, so a good fix keeps the address.',
-		next: 'First, what a quantum computer actually is.',
+		next: 'Start with the story. Ten weeks ago, one post started a panic.',
 		refs: `${LIVE} ; ${REPO}`,
 	},
 });
 
-// 02 What a quantum computer is
+// 02 The panic
 {
 	const s = d.slide({
-		eyebrow: 'PART 1 · QUANTUM BASICS',
+		eyebrow: 'PART 1 · THE PANIC',
+		title: 'Ten weeks from a warning to a crash',
+		subtitle: 'What the timeline said, with dates and views from X. Prices from CoinGecko.',
+		note: {
+			explain: 'Tell it as a story. 8 October: Crypto Rover posts that Justin Drake of the Ethereum Foundation warns new AI models could break the cryptography securing Bitcoin and Ethereum within months, and tells people to move to fresh, unused wallets. 616,000 views. Drake is no random voice: he is a co-author of the 2026 Google paper on breaking elliptic curves we come back to in a minute. 28 October: Nic Carter on Natalie Brunell\'s show says AI breaking public-key encryption would throw Bitcoin "into total disarray". Then last week the market moved. Bitcoin was near $59,000 on 2 December and touched about $41,300 on 5 December, around 30% in three days; Ether fell from about $1,660 to $1,280. Posts blamed fear that AI and quantum computers could break Bitcoin.',
+			show: 'Read the four dates slowly, like a timeline. Pause on the last card.',
+			ask: 'Was Bitcoin hacked last week?',
+			answer: 'No. No attack was shown. Prices fell on fear. Treat the cause as what the posts said, not a proven fact: some crash posts repeated rumours, such as P-256 being broken, that nobody has confirmed.',
+			next: 'Not everyone panicked.',
+			refs: `${POST.drake} (8 Oct, 616K views) ; ${POST.carter} (28 Oct) ; ${POST.crash1} and ${POST.crash2} (5 Dec) ; ${PRICES}`,
+		},
+	});
+	d.steps(s, [
+		{ title: '8 Oct · Months', body: 'Crypto Rover: Justin Drake warns AI could break Bitcoin and Ethereum keys within months. Move to fresh wallets. 616K views.' },
+		{ title: '28 Oct · Disarray', body: 'Nic Carter: if AI breaks public-key crypto, Bitcoin "would be thrown into total disarray".' },
+		{ title: '3 Dec · The slide', body: 'Bitcoin falls from about $59K. Posts blame fear that AI and quantum computers can break it.' },
+		{ title: '5 Dec · $41.3K', body: "Bitcoin's low, with Ether at $1,280. About 30% off Bitcoin in three days. No attack was shown." },
+	], { y: 2.75, h: 3.45, bodySize: 15 });
+	d.bar(s, 'The cause is what posts said, not a proven fact. Prices are real; no break of Bitcoin was demonstrated.', 6.42);
+}
+
+// 03 The calm, and we have heard this before
+{
+	const s = d.slide({
+		eyebrow: 'PART 1 · THE PANIC',
+		title: 'The calm, and the déjà vu',
+		subtitle: 'The most-read answer came from Bitcoin\'s loudest holder. The oldest answer: we have heard this before.',
+		note: {
+			explain: 'On 3 December, as the price fell, Michael Saylor posted: "Bitcoin can upgrade its cryptography, and developers are already preparing for the post-quantum era. No practical AI or quantum attack on Bitcoin\'s cryptography has been publicly demonstrated." 2.6 million views, more than every panic post on the last slide together. On 8 October, the same day as the Drake post, RektUSD posted a timeline of quantum doom headlines going back to 2019. Both are true at once: nobody has broken Bitcoin, and the headlines keep coming. Hold on to Saylor\'s words "can upgrade". We will come back to them.',
+			show: 'Point at "can upgrade" on the left card.',
+			ask: 'If the doom headlines have been wrong since 2019, why should a builder care now?',
+			answer: 'Because "wrong so far" is not a plan. Keys live for decades, and once a public key is onchain an attacker only has to wait. The question is not whether the headline is right this year; it is how long your switch would take.',
+			next: 'So what is actually true? Start with what a quantum computer is.',
+			refs: `${POST.saylor} (3 Dec, 2.6M views) ; ${POST.doom} (8 Oct)`,
+		},
+	});
+	d.compare(s,
+		{ title: 'Saylor, 3 Dec · 2.6M views', bullets: ['"No practical AI or quantum attack ... has been publicly demonstrated."', '"Bitcoin can upgrade its cryptography."', 'Posted as the price was falling'], step: 0.78 },
+		{ title: 'We have heard this before', bullets: ['2019: "Quantum will break Bitcoin"', '2021: "Quantum will destroy Bitcoin"', '2024: Google Willow, panic again', '2025: an "existential crisis"', '2026: "within months"'], step: 0.55 },
+		{ y: 2.6, h: 4.15 });
+}
+
+// 04 What a quantum computer is
+{
+	const s = d.slide({
+		eyebrow: 'PART 2 · WHAT IS TRUE',
 		title: 'Quantum computers: one kind of math',
 		subtitle: 'Not a faster laptop. A machine that wins big on a few problems with hidden structure, and one of them is ours.',
 		note: {
-			explain: 'A classical bit is 0 or 1. A qubit can hold a blend of both, and many qubits together can represent a huge space of possibilities. The trick is not trying every answer at once; it is interference: the algorithm is arranged so wrong answers cancel and the right one gets stronger. That only works for problems with special structure. Two algorithms matter to us. Shor finds periods, which breaks factoring and discrete logarithms: RSA and every elliptic curve signature. Grover speeds up brute-force search, but only by a square root, so a 256-bit hash keeps about 128 bits of security. The Google Quantum AI paper (2026) puts a 256-bit curve at under 1,200 logical qubits, or minutes on under half a million physical qubits; no machine today can run it.',
+			explain: 'Back to Drake for a moment: his name is on this paper. A classical bit is 0 or 1. A qubit can hold a blend of both, and many qubits together can represent a huge space of possibilities. The trick is not trying every answer at once; it is interference: the algorithm is arranged so wrong answers cancel and the right one gets stronger. That only works for problems with special structure. Two algorithms matter to us. Shor finds periods, which breaks factoring and discrete logarithms: RSA and every elliptic curve signature. Grover speeds up brute-force search, but only by a square root, so a 256-bit hash keeps about 128 bits of security. The Google Quantum AI paper (2026) puts a 256-bit curve at under 1,200 logical qubits, or minutes on under half a million physical qubits; no machine today can run it.',
 			show: 'Write two lines on the board: Shor: exponential speedup, breaks public-key signatures. Grover: square-root speedup, weakens hashes and AES a little.',
 			ask: 'If quantum computers are so powerful, why will they not replace your laptop?',
 			answer: 'They are only faster on problems with the right structure. For spreadsheets, games or a web server they offer nothing, and they need extreme cooling and error correction.',
@@ -66,10 +128,10 @@ d.cover({
 	d.bar(s, 'Google, 2026: under 1,200 logical qubits break a 256-bit curve. No machine today can run it.', 5.95);
 }
 
-// 03 What breaks and what does not
+// 05 What breaks and what does not
 {
 	const s = d.slide({
-		eyebrow: 'PART 1 · QUANTUM BASICS',
+		eyebrow: 'PART 2 · WHAT IS TRUE',
 		title: 'What breaks and what does not',
 		subtitle: 'Keys break. Hashes hold. So your address can stay; the key behind it has to change.',
 		note: {
@@ -91,18 +153,18 @@ d.cover({
 	], { widths: [3.5, 4.1, 3.95], rowH: 0.56, size: 14 });
 }
 
-// 04 What quantum safe means
+// 06 What quantum safe means
 {
 	const s = d.slide({
-		eyebrow: 'PART 1 · QUANTUM BASICS',
+		eyebrow: 'PART 2 · WHAT IS TRUE',
 		title: 'What quantum safe means, and when to act',
 		subtitle: 'New math with no known quantum shortcut, standardised by NIST. And a rule of thumb for timing.',
 		note: {
-			explain: 'Quantum safe, or post-quantum, means signatures built on problems Shor does not help with: lattices for ML-DSA, hash functions for SLH-DSA. NIST ran a public competition from 2016 and published FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA) in August 2024. Falcon, FIPS 206, is still not final, which is one reason Sui chose ML-DSA. Mosca\'s rule decides timing: X is how long your keys must stay safe, Y is how long migrating takes, Z is how long until a capable quantum computer. If X plus Y is more than Z, you are already late.',
+			explain: 'Drake says months. Saylor says no attack has been shown. Mosca\'s rule works without knowing which of them is right. Quantum safe, or post-quantum, means signatures built on problems Shor does not help with: lattices for ML-DSA, hash functions for SLH-DSA. NIST ran a public competition from 2016 and published FIPS 204 (ML-DSA) and FIPS 205 (SLH-DSA) in August 2024. Falcon, FIPS 206, is still not final, which is one reason Sui chose ML-DSA. Mosca\'s rule decides timing: X is how long your keys must stay safe, Y is how long migrating takes, Z is how long until a capable quantum computer. If X plus Y is more than Z, you are already late.',
 			show: 'Do Mosca\'s rule with the room for a treasury: it must be safe for 10 years, migrating every signer takes 3 years. Nobody knows Z, so the honest answer is start now.',
 			ask: 'A meme coin wallet and a 20-year treasury. Which one needs to move first?',
 			answer: 'The treasury. Its X is large. The meme wallet may be empty long before Z arrives.',
-			next: 'Now part two: the keys themselves.',
+			next: 'Part three: while the timeline argued, Sui shipped. Here is how it answered.',
 			refs: `${FIPS} ; https://csrc.nist.gov/pubs/fips/205/final ; ${SUI_PQ} (Falcon not final)`,
 		},
 	});
@@ -112,10 +174,60 @@ d.cover({
 		{ y: 2.6, h: 4.15 });
 }
 
-// 05 Every key type Sui accepts
+// 07 How Sui answered
 {
 	const s = d.slide({
-		eyebrow: 'PART 2 · KEYS AND KEY TYPES',
+		eyebrow: 'PART 3 · HOW SUI ANSWERS IT',
+		title: 'While the timeline argued, Sui shipped',
+		subtitle: 'From a plan in August to testnet in November. Dates and views from the posts; testnet checked by us.',
+		note: {
+			explain: 'Same months, other story. 6 August: Sui announces its plan, ML-DSA-65 for everyday accounts and SLH-DSA for high-value vaults, with address aliases to move accounts over. 9 October, the day after the Drake post: Adeniyi Abiodun, Mysten co-founder, posts that post-quantum accounts go live on devnet next Monday, "well ahead of schedule". 13 October: Kostas Chalkias, Mysten\'s chief cryptographer, reports Sui\'s first native quantum-safe transaction on devnet. 15 October: Adeniyi again, "The first post-quantum $BTC transaction will happen on #Sui": our reading is Hashi, which we built on in November, plus an ML-DSA-65 account. Late November: testnet switches it on with protocol 143. Mainnet is targeted for early 2027.',
+			show: 'Read it left to right, top to bottom, then go back to slide 2 and compare the dates.',
+			ask: 'On 8 October the timeline said move to fresh wallets. What did Sui ship that week?',
+			answer: 'Post-quantum accounts on devnet, and a way to move an existing account onto them without a new address. Moving to a fresh wallet still leaves you on the same breakable curve.',
+			next: 'What exactly did Sui build?',
+			refs: `${POST.plan} (6 Aug) ; https://theblock.co/post/410968/sui-post-quantum-signature-scheme ; ${POST.monday} (9 Oct, 46K views) ; ${POST.first} (13 Oct) ; ${POST.btc} (15 Oct, 64K views) ; GraphQL protocolConfigs on testnet, 4 Dec 2026`,
+		},
+	});
+	d.grid(s, [
+		{ title: '6 Aug · The plan', body: 'ML-DSA-65 for everyday accounts, SLH-DSA for high-value vaults, address aliases to move over.' },
+		{ title: '9 Oct · Next Monday', body: 'Adeniyi Abiodun, Mysten co-founder: post-quantum accounts go live on devnet next Monday. 46K views.' },
+		{ title: '13 Oct · First transaction', body: "Sui's first native quantum-safe transaction, on devnet. Mainnet still rejects it." },
+		{ title: '15 Oct · Bitcoin next', body: '"The first post-quantum $BTC transaction will happen on #Sui." Hashi plus ML-DSA-65. 64K views.' },
+		{ title: 'Late Nov · Testnet', body: 'Testnet switches ML-DSA-65 on with protocol 143, alone and in a multisig. We ran both on 4 Dec.' },
+		{ title: 'Early 2027 · Mainnet', body: 'The target, after audits. Nothing switches by itself: each account opts in.' },
+	], { y: 2.6, h: 1.98 });
+}
+
+// 08 How Sui solves it
+{
+	const s = d.slide({
+		eyebrow: 'PART 3 · HOW SUI SOLVES IT',
+		title: 'How Sui solves it',
+		subtitle: 'From Mysten Labs, "Sui\'s post-quantum signature schemes", 18 August 2026, and our own runs.',
+		note: {
+			explain: 'This is the plan from August, and what shipped. Sui adds ML-DSA-65 as a native key type, derived from the phrase people already have (the plan promised that, and it shipped: MLDSA65Keypair.deriveKeypair in @mysten/sui, which Q-Wallet uses; if a student read that the SDK cannot do it, that was true early on and is not now), and address aliases let an existing address accept the new key and drop the old one. It is opt-in: nothing moves until the owner signs. For the most valuable assets, Mysten plans SLH-DSA vaults checked in Move, hash-based and very conservative; on 4 December 2026 no network had an SLH-DSA flag yet. In reserve, a Mysten paper shows how an EdDSA owner could prove they know their seed in zero knowledge, which works even for exposed keys; Mysten calls it a killswitch, not a launch feature. This builds on key rotation you may have seen with us: multisig, zkLogin, and October\'s passkeys with aliases.',
+			show: 'Draw an address with a list of keys behind it. Add Q. Remove X. The address never moves.',
+			ask: 'Why is it opt-in instead of Sui upgrading every account automatically?',
+			answer: 'Adding a key to an account needs the current key\'s signature. If Sui could add keys without you, so could an attacker.',
+			next: 'Every key type Sui accepts, and where ML-DSA-65 fits.',
+			refs: `${SUI_PQ} ; ${EDDSA} (Baldimtsi, Chalkias, Roy, Sedaghat; FC 2026)`,
+		},
+	});
+	d.grid(s, [
+		{ title: 'ML-DSA-65 key', body: 'A native key type, flag 7, NIST level 3. Validators check it like any other signature.' },
+		{ title: 'Same phrase', body: "Derived at m/94'/784' beside today's m/44'/784'. Backups do not change." },
+		{ title: 'Address aliases', body: 'An address keeps a list of keys allowed to sign. Add the new one, retire the old.' },
+		{ title: 'Opt-in', body: 'Nothing moves until the owner signs. Each account chooses when to switch.' },
+		{ title: 'SLH-DSA vaults', body: 'Hash-based signatures checked in Move, for high-value assets. Planned; on no network yet.' },
+		{ title: 'A killswitch', body: 'A zero-knowledge proof of the old EdDSA seed, kept in reserve. Mysten paper, FC 2026.' },
+	], { y: 2.6, h: 1.98 });
+}
+
+// 09 Every key type Sui accepts
+{
+	const s = d.slide({
+		eyebrow: "PART 3 · SUI'S ANSWER",
 		title: 'Every key type Sui accepts',
 		subtitle: 'The flag byte in front of every Sui signature says which scheme signed. Flags from @mysten/sui 2.39.0.',
 		note: {
@@ -139,19 +251,19 @@ d.cover({
 	], { widths: [2.6, 1.0, 4.6, 3.35], rowH: 0.47, size: 14 });
 }
 
-// 06 ML-DSA-65 against Ed25519
+// 10 ML-DSA-65 against Ed25519
 {
 	const s = d.slide({
-		eyebrow: 'PART 2 · KEYS AND KEY TYPES',
+		eyebrow: "PART 3 · SUI'S ANSWER",
 		title: 'ML-DSA-65 against Ed25519',
-		subtitle: 'Same backup, bigger signatures. Sizes measured on testnet with @mysten/sui 2.39.0.',
+		subtitle: 'Same backup, bigger signatures, no slower to check. Sizes measured on testnet with @mysten/sui 2.39.0.',
 		note: {
-			explain: 'ML-DSA is the lattice signature NIST standardised as FIPS 204; 65 is the middle parameter set, NIST level 3, which Sui chose over the cheaper level. What you back up does not change: a 32-byte seed, from the same phrase. The price is size: a Sui transaction carries flag, signature and public key, 5,262 bytes against 97. Mysten measured verification at parity with today, so validators are not slowed down. In a multisig the ML-DSA-65 part dominates: our two-of-two with one Ed25519 and one ML-DSA-65 signature was 5,370 bytes on testnet.',
+			explain: 'ML-DSA is the lattice signature NIST standardised as FIPS 204; 65 is the middle parameter set, NIST level 3, which Sui chose over the cheaper level. What you back up does not change: a 32-byte seed, from the same phrase. The price is size: a Sui transaction carries flag, signature and public key, 5,262 bytes against 97. Post-quantum does not mean slower: Sui\'s benchmark page has ML-DSA-65 verifying in 24.3 microseconds against 27.9 for Ed25519, and Mysten\'s blog calls it close enough that the cost per signature does not rise. It means heavier, not slower. In a multisig the ML-DSA-65 part dominates: our two-of-two with one Ed25519 and one ML-DSA-65 signature was 5,370 bytes on testnet.',
 			show: 'After the first post-quantum send in the app, the size bar shows 97 B against the 5,262 B it measured from the real signature.',
 			ask: 'Sign the same transaction twice with ML-DSA-65 and you get two different signatures. Bug?',
 			answer: 'No. Hedged signing mixes fresh randomness into every signature, which hardens it against fault and side-channel attacks. Both verify. Never treat a signature as a unique id.',
-			next: 'Part three: how did the world handle a change like this before?',
-			refs: `${FIPS} ; ${SUI_PQ} ; @mysten/sui/keypairs/mldsa65`,
+			next: 'Remember Saylor: Bitcoin can upgrade. How have upgrades like this gone before?',
+			refs: `${FIPS} ; ${SUI_PQ} ; https://www.sui.io/blog/making-sui-quantum-ready ; ${POST.bench} (Sui benchmark page, as posted 26 Jul) ; @mysten/sui/keypairs/mldsa65`,
 		},
 	});
 	d.table(s, [
@@ -163,59 +275,35 @@ d.cover({
 		['Public key', '32 bytes', '1,952 bytes'],
 		['Signature', '64 bytes', '3,309 bytes'],
 		['In the transaction', '97 bytes', '5,262 bytes'],
+		['Verify time (Sui benchmark)', '27.9 microseconds', '24.3 microseconds: no slower'],
 		['Signing', 'Deterministic', 'Hedged: fresh randomness each time'],
-	], { widths: [3.4, 3.7, 4.45], rowH: 0.44, size: 13.5 });
+	], { widths: [3.4, 3.7, 4.45], rowH: 0.4, size: 13 });
 }
 
-// 07 How migrations went before
+// 11 Can upgrade is not upgraded
 {
 	const s = d.slide({
-		eyebrow: 'PART 3 · BEEN HERE BEFORE',
-		title: 'How migrations have gone before',
+		eyebrow: 'PART 3 · "WE CAN UPGRADE"',
+		title: '"Can upgrade" is not "upgraded"',
 		subtitle: 'Changing cryptography is slow everywhere. The winners built a way to swap it in advance.',
 		note: {
-			explain: 'SHA-1: weaknesses were published in 2005, browsers only stopped trusting SHA-1 certificates in early 2017, and the first public collision (SHAttered) landed weeks later. Bitcoin hides public keys behind a hash until you spend, but reused and old outputs have visible keys, and BIP-360, a draft for outputs ready for post-quantum signatures, entered the BIP repository only in February 2026. Ethereum accounts cannot change their key; Vitalik Buterin\'s 2024 plan B is a recovery hard fork after theft starts. The lesson is crypto agility: the ability to swap the algorithm without breaking identities.',
+			explain: 'Saylor is right that Bitcoin can upgrade. History says how long "can" takes. SHA-1: weaknesses were published in 2005, browsers only stopped trusting SHA-1 certificates in early 2017, and the first public collision (SHAttered) landed weeks later. Bitcoin hides public keys behind a hash until you spend, but reused and old outputs have visible keys, and BIP-360, a draft for outputs ready for post-quantum signatures, entered the BIP repository only in February 2026 and, now called Pay-to-Merkle-Root, is still a draft as of 2 December 2026. Ethereum accounts cannot change their key; Vitalik Buterin\'s 2024 plan B is a recovery hard fork after theft starts. The lesson is crypto agility: the ability to swap the algorithm without breaking identities.',
 			show: 'Ask: which of these would you rather be on the day a quantum computer is announced?',
 			ask: 'Why not just wait for the emergency and hard fork, like Ethereum\'s plan B?',
 			answer: 'A fork after theft starts means rolling back blocks, new software for everyone, and some users still lose funds. Migrating before is cheap; migrating during is chaos.',
-			next: 'So how does Sui do it?',
-			refs: 'shattered.io and the Chromium SHA-1 deprecation (Chrome 56, Jan 2017) ; BIP-360 (draft, merged 11 Feb 2026) ; ethresear.ch "How to hard-fork to save most users\' funds in a quantum emergency" (Mar 2024)',
+			next: 'Where is Sui\'s version live today?',
+			refs: `shattered.io and the Chromium SHA-1 deprecation (Chrome 56, Jan 2017) ; ${BIP360} (Status: Draft, last edited 2 Dec 2026) ; ethresear.ch "How to hard-fork to save most users' funds in a quantum emergency" (Mar 2024) ; ${POST.saylor}`,
 		},
 	});
 	d.steps(s, [
 		{ title: 'The web', body: 'SHA-1 weaknesses known in 2005. Browsers dropped it in 2017, weeks before the first public collision.' },
-		{ title: 'Bitcoin', body: 'Keys hidden behind a hash until spent. BIP-360, a draft for post-quantum outputs, came in 2026.' },
+		{ title: 'Bitcoin', body: 'Keys hidden behind a hash until spent. BIP-360, for post-quantum outputs, is still a draft in December 2026.' },
 		{ title: 'Ethereum', body: 'Accounts cannot change their key. Plan B (2024): a recovery hard fork after theft begins.' },
 		{ title: 'The lesson', body: 'Build a way to swap the algorithm before you need it, without breaking any address.' },
 	], { y: 2.9, h: 3.85, bodySize: 15 });
 }
 
-// 08 How Sui solves it
-{
-	const s = d.slide({
-		eyebrow: 'PART 3 · HOW SUI SOLVES IT',
-		title: 'How Sui solves it',
-		subtitle: 'From Mysten Labs, "Sui\'s post-quantum signature schemes", 18 August 2026, and our own runs.',
-		note: {
-			explain: 'Sui adds ML-DSA-65 as a native key type, derived from the phrase people already have, and address aliases let an existing address accept the new key and drop the old one. It is opt-in: nothing moves until the owner signs. For the most valuable assets, Mysten plans SLH-DSA vaults checked in Move, hash-based and very conservative; on 4 December 2026 no network had an SLH-DSA flag yet. In reserve, a Mysten paper shows how an EdDSA owner could prove they know their seed in zero knowledge, which works even for exposed keys; Mysten calls it a killswitch, not a launch feature. This builds on key rotation you may have seen with us: multisig, zkLogin, and October\'s passkeys with aliases.',
-			show: 'Draw an address with a list of keys behind it. Add Q. Remove X. The address never moves.',
-			ask: 'Why is it opt-in instead of Sui upgrading every account automatically?',
-			answer: 'Adding a key to an account needs the current key\'s signature. If Sui could add keys without you, so could an attacker.',
-			next: 'Where can you use it today?',
-			refs: `${SUI_PQ} ; ${EDDSA} (Baldimtsi, Chalkias, Roy, Sedaghat; FC 2026)`,
-		},
-	});
-	d.grid(s, [
-		{ title: 'ML-DSA-65 key', body: 'A native key type, flag 7, NIST level 3. Validators check it like any other signature.' },
-		{ title: 'Same phrase', body: "Derived at m/94'/784' beside today's m/44'/784'. Backups do not change." },
-		{ title: 'Address aliases', body: 'An address keeps a list of keys allowed to sign. Add the new one, retire the old.' },
-		{ title: 'Opt-in', body: 'Nothing moves until the owner signs. Each account chooses when to switch.' },
-		{ title: 'SLH-DSA vaults', body: 'Hash-based signatures checked in Move, for high-value assets. Planned; on no network yet.' },
-		{ title: 'A killswitch', body: 'A zero-knowledge proof of the old EdDSA seed, kept in reserve. Mysten paper, FC 2026.' },
-	], { y: 2.6, h: 1.98 });
-}
-
-// 09 Where it is live
+// 12 Where it is live
 {
 	const s = d.slide({
 		tone: 'dark',
@@ -227,7 +315,7 @@ d.cover({
 			show: 'The network check card in the app runs this query live against all three networks. If it says unknown, the request failed; that is not the same as off.',
 			ask: 'Why does the app show unknown instead of off when the request fails?',
 			answer: 'A failed read is not evidence. Showing off would be a guess presented as fact.',
-			next: 'Part four: hands on. Path A, a quantum-safe key.',
+			next: 'Which brings us to the line to remember from today.',
 			refs: `https://graphql.devnet.sui.io/graphql ; https://graphql.testnet.sui.io/graphql ; https://graphql.mainnet.sui.io/graphql ; ${SUI_PQ}`,
 		},
 	});
@@ -253,7 +341,22 @@ d.cover({
 	].join('\n'), { y: 5.05, h: 1.75, lang: 'TYPESCRIPT', size: 11 });
 }
 
-// 10 Path A: a quantum-safe key
+// 13 The line
+d.statement({
+	eyebrow: 'THE LINE',
+	line1: "Bitcoin's answer: we can upgrade someday.",
+	line2: "Sui's answer: already on testnet,\nand you keep your address.",
+	body: 'Q-Wallet shows it today: a post-quantum key from the phrase you already have, and address aliases that move your account onto it. Same address, same assets, old key retired.',
+	note: {
+		explain: 'Say it slowly, word for word: "Bitcoin\'s answer is: we can upgrade someday. Sui\'s answer is: it is already on testnet, and you keep your address." Be fair: Bitcoin can upgrade, and Saylor is right that nobody has shown an attack. The difference is that on Sui the upgrade exists, it is on a public test network, and an account can make the switch without changing who it is.',
+		show: 'Leave it up for a beat. Then open the app.',
+		ask: 'What does "you keep your address" save a real business?',
+		answer: 'Every place the address is written: exchange deposit lists, payroll, invoices, names, allowlists, other contracts. A new address breaks all of them.',
+		next: 'Part four: we build it. Path A first, a quantum-safe key.',
+	},
+});
+
+// 14 Path A: a quantum-safe key
 {
 	const s = d.slide({
 		tone: 'dark',
@@ -286,7 +389,7 @@ d.cover({
 	].join('\n'), { size: 11 });
 }
 
-// 11 Path B: upgrade an existing wallet
+// 15 Path B: upgrade an existing wallet
 {
 	const s = d.slide({
 		tone: 'dark',
@@ -311,7 +414,7 @@ d.cover({
 	], { y: 2.95, h: 3.75, bodySize: 15 });
 }
 
-// 12 Proof
+// 16 Proof
 {
 	const s = d.slide({
 		eyebrow: 'PROOF ON TESTNET',
@@ -339,7 +442,7 @@ d.cover({
 	], { widths: [3.0, 0.95, 1.65, 5.95], rowH: 0.43, size: 13, monoCols: [3] });
 }
 
-// 13 Gotchas and build it
+// 17 Gotchas and build it
 {
 	const s = d.slide({
 		tone: 'dark',
@@ -383,12 +486,12 @@ d.cover({
 	});
 }
 
-// 14 Take home
+// 18 Take home
 d.statement({
 	eyebrow: 'TAKE HOME',
 	line1: 'Change the key, keep the address.',
 	line2: 'Switch while the old key\nis still safe.',
-	body: 'Quantum computers threaten the keys every chain uses, not Sui alone. Sui already has a post-quantum key from the same phrase and aliases to move an account onto it. Live on testnet now, mainnet targeted for early 2027. Each account opts in, so prepare now and migrate early.',
+	body: 'The next quantum headline will come, and someone will say Bitcoin can upgrade. You can show an account that already did: a post-quantum key from the same phrase, aliases to keep the address. Live on testnet, mainnet targeted for early 2027. Each account opts in, so migrate early.',
 	note: {
 		explain: 'Three things to remember: quantum breaks signature keys, not hashes or addresses; Sui\'s fix is a new key type plus aliases, so the address stays; and it is opt-in, so someone has to make the switch, ideally a wallet with one prompt, and before the old key can be forged.',
 		show: 'Leave the app on the final screen with the refusal visible.',
@@ -400,16 +503,20 @@ d.statement({
 
 const header = `# Day 1 Speaker Notes: Quantum-Safe Sui
 
-Day 1, SuiHub Lagos, December 2026. Deck: teaching/Day1_Quantum_Safe_Sui.pptx (14 slides, rebuilt with \`pnpm slides\`). App: ${LIVE}. Repo: ${REPO}.
+Day 1, SuiHub Lagos, December 2026. Deck: teaching/Day1_Quantum_Safe_Sui.pptx (18 slides, rebuilt with \`pnpm slides\`). App: ${LIVE}. Repo: ${REPO}.
+
+Tell it as a story: the panic (a warning on 8 October, a crash on 3 to 5 December), what is actually true, how Sui answered while everyone argued, the line, then build. The line to say: "Bitcoin's answer is: we can upgrade someday. Sui's answer is: it is already on testnet, and you keep your address."
 
 Framing to keep all day: quantum computers threaten the elliptic-curve keys every major chain uses. No machine can do it today. Sui is early with a way out; it is not at risk because of something it did.
+
+Two cautions. The crash prices on slide 2 are real (CoinGecko), but the cause is what posts said; some crash posts repeated unconfirmed rumours such as "P-256 is broken". And if anyone says the SDK cannot derive a post-quantum key from a seed phrase: it can now, and Q-Wallet does exactly that.
 
 What changed since the November class, for anyone who was there: post-quantum signing moved from devnet to testnet (protocol 143, late November), an ML-DSA-65 key now works as a multisig member (card 03 in the app), and the faucet asks for a proof of work, which the app solves in the tab.
 
 ## Before class
 
-- Run \`APP_URL=${LIVE} pnpm e2e\` on the morning of class. It funds a fresh classic address with 0.2 testnet SUI from your Sui CLI (the CLI must be on testnet with some SUI), then clicks every step. If anything differs from slide 12, paste the new digests from scripts/.e2e-result.json and rebuild the deck.
-- Check the flag: the network check card in the app, or the protocolConfigs query on slide 9. On 4 Dec 2026: testnet 144 on, devnet 145 on, mainnet 144 off.
+- Run \`APP_URL=${LIVE} pnpm e2e\` on the morning of class. It funds a fresh classic address with 0.2 testnet SUI from your Sui CLI (the CLI must be on testnet with some SUI), then clicks every step. If anything differs from slide 16, paste the new digests from scripts/.e2e-result.json and rebuild the deck.
+- Check the flag: the network check card in the app, or the protocolConfigs query on slide 12. On 4 Dec 2026: testnet 144 on, devnet 145 on, mainnet 144 off.
 - Students need Node 22+, pnpm and a browser. No wallet extension and no environment variables.
 - Funding a full room: the Faucet button takes from a few seconds to two minutes per request (6 s and 42 s in our runs) and the faucet limits by IP. Plan pairs, point people at faucet.sui.io, and keep a few SUI on your CLI to send with \`sui client send-funds --to <address> --amount 200000000 --from-address-balance\` to anyone stuck.
 
@@ -417,12 +524,13 @@ What changed since the November class, for anyone who was there: post-quantum si
 
 | Slides | Minutes | Part |
 |---|---|---|
-| 1 to 4 | 20 | Part 1: what a quantum computer is, what breaks, what quantum safe means, when to act |
-| 5 to 6 | 15 | Part 2: every Sui key type, ML-DSA-65 against Ed25519 |
-| 7 to 9 | 20 | Part 3: migrations before, how Sui solves it, where it is live |
-| 10 to 12 | 30 | Part 4: Path A (new key), Path B (keep the address), proof, live in the app |
-| 13 | 30 | Everyone runs Q-Wallet in pairs on testnet, then the multisig card; the gotchas as they hit them |
-| 14 | 5 | Take home, Day 2 preview |
+| 1 to 3 | 10 | Part 1: the panic, the calm and the déjà vu |
+| 4 to 6 | 15 | Part 2: what is true: what a quantum computer is, what breaks, when to act |
+| 7 to 12 | 25 | Part 3: how Sui answered, what it built, key types, sizes, "can upgrade" against upgraded, where it is live |
+| 13 | 2 | The line |
+| 14 to 16 | 30 | Part 4: Path A (new key), Path B (keep the address), proof, live in the app |
+| 17 | 30 | Everyone runs Q-Wallet in pairs on testnet, then the multisig card; the gotchas as they hit them |
+| 18 | 5 | Take home, Day 2 preview |
 
 `;
 
