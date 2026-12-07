@@ -1,4 +1,4 @@
-// Day 1 deck: Quantum-Safe Sui (18 slides) and speaker notes. Run: pnpm slides
+// Day 1 deck: Quantum-Safe Sui (21 slides) and speaker notes. Run: pnpm slides
 // Told as a story: the panic (Oct to Dec 2026) -> what is actually true -> how Sui answers it ->
 // the line -> building a quantum-safe key and wallet. Posts read from X with their dates and views,
 // prices from CoinGecko, both on 7 Dec 2026. First taught in November 2026 on devnet; refreshed for
@@ -26,7 +26,25 @@ const POST = {
 	first: X('DefiantNews', '2109981477735903255'),
 	btc: X('EmanAbio', '2110780503628681233'),
 	bench: X('suipiens', '2081268509276057631'),
+	nsa: X('Tibetan_Diviner', '2128202447965565345'),
+	tea: X('LLFOURN', '2129084629642891521'),
+	p256: X('fromanshu', '2128978218405564575'),
+	valsorda: X('investgeek', '2128378341283782863'),
+	galactic: X('DA1CUHK', '2128412263631802390'),
+	backup: X('hypeorhelp', '2127765527841890752'),
+	aaronson: X('brianskellenger', '2125744801379123441'),
+	bqp: X('boozippy', '2129570183735902696'),
+	shor: X('scamtopsy', '2127595833889878382'),
+	grover: X('cryptosatred', '2128601166628155668'),
+	qubits: X('BaldNotBroke', '2128370882443718820'),
+	exposed: X('Bency1749379', '2125777899886158270'),
+	satoshi: X('oct_gems', '2128801064870695339'),
 };
+const NSA = 'https://www.nsa.gov/Press-Room/Press-Releases-Statements/Press-Release-View/Article/4662430/nsa-advises-immediate-transition-to-post-quantum-cryptography-to-protect-nation/';
+const RECORD = 'https://therecord.media/cisa-oncd-nsa-cryptography-warnings-quantum-resistance-guidance';
+const BREACH = 'https://breachnews.com/research/nsa-cisa-oncd-ai-cryptography-discoveries-post-quantum/';
+const TENABLE = 'https://www.tenable.com/blog/anthropics-lattice-cryptography-papers-what-they-mean-for-post-quantum-security';
+const CRYPTOBRIEFING = 'https://cryptobriefing.com/anthropic-faster-attacks-lattice-encryption/';
 const PRICES = 'https://api.coingecko.com/api/v3/coins/bitcoin/market_chart?vs_currency=usd&days=14 (and /coins/ethereum/), read 7 Dec 2026';
 const BIP360 = 'https://github.com/bitcoin/bips/blob/master/bip-0360.mediawiki';
 const OUT = process.env.SLIDES_OUT || path.join(__dirname, 'Day1_Quantum_Safe_Sui.pptx');
@@ -37,10 +55,19 @@ const d = createDeck({
 	subject: 'Day 1, SuiHub Lagos, December 2026',
 	footerLeft: 'QUANTUM-SAFE SUI · SUIHUB LAGOS',
 	footerRight: 'DAY 1 · Q-WALLET',
-	total: 18,
+	total: 21,
 	glow: path.join(assets, 'cover-glow.png'),
 });
 const { C, M, CW, text, mono, card } = d;
+
+// Two cards side by side, white then blue, with a small title and up to four two-line bullets.
+function twoCards(s, left, right, { y = 2.6, h = 4.15, titleSize = 19, size = 14, step = 0.68 } = {}) {
+	[[left, M, false], [right, M + 5.9, true]].forEach(([c, x, blue]) => {
+		card(s, x, y, 5.65, h, blue ? C.blue : C.white, blue ? null : C.line);
+		text(s, c.title, x + 0.29, y + 0.26, 5.07, 0.7, titleSize, blue ? C.near : C.ink, { lineSpacingMultiple: 1.0 });
+		d.bullets(s, c.bullets, x + 0.28, y + 1.24, 5.27, { dot: blue ? C.peri : C.blue, color: blue ? C.pale : C.muted, size, step });
+	});
+}
 
 // 01 Cover
 d.cover({
@@ -51,7 +78,7 @@ d.cover({
 	link: LIVE,
 	label: '[ DAY 1 · SUIHUB LAGOS · DECEMBER 2026 ]',
 	note: {
-		explain: 'Today is a story in four parts. One: the panic, from a warning in October to a crash last week. Two: what is actually true about quantum computers and keys. Three: how Sui answered, step by step, while everyone else argued. Four: we build it, a quantum-safe key and a wallet that moves onto it without changing its address. Say early and plainly: this is not about Sui being at risk. Every major chain uses the same curves, and Sui is early with a way out. For anyone who came in November: it has moved from devnet to testnet, and an ML-DSA-65 key can now sit in a multisig; both are in the app.',
+		explain: 'Today is a story in four parts. One: the panic, from a warning in October through an AI paper and an NSA advisory to a crash last week. Two: what is actually true about quantum computers and keys. Three: how Sui answered, step by step, while everyone else argued. Four: we build it, a quantum-safe key and a wallet that moves onto it without changing its address. Say early and plainly: this is not about Sui being at risk. Every major chain uses the same curves, and Sui is early with a way out. For anyone who came in November: it has moved from devnet to testnet, and an ML-DSA-65 key can now sit in a multisig; both are in the app.',
 		show: `Open ${LIVE} on the projector and leave it on the onboarding screen. Ask everyone to clone ${REPO} and run pnpm install while you talk. Node 22 or newer and pnpm.`,
 		ask: 'Who has an address they would hate to change? An exchange deposit address, a payroll address, a treasury, a name people know?',
 		answer: 'Most of the room. Moving to a new address breaks every place it is written down, so a good fix keeps the address.',
@@ -65,33 +92,78 @@ d.cover({
 	const s = d.slide({
 		eyebrow: 'PART 1 · THE PANIC',
 		title: 'Ten weeks from a warning to a crash',
-		subtitle: 'What the timeline said, with dates and views from X. Prices from CoinGecko.',
+		subtitle: 'Posts, statements and papers read at the source, with their dates. Prices from CoinGecko.',
 		note: {
-			explain: 'Tell it as a story. 8 October: Crypto Rover posts that Justin Drake of the Ethereum Foundation warns new AI models could break the cryptography securing Bitcoin and Ethereum within months, and tells people to move to fresh, unused wallets. 616,000 views. Drake is no random voice: he is a co-author of the 2026 Google paper on breaking elliptic curves we come back to in a minute. 28 October: Nic Carter on Natalie Brunell\'s show says AI breaking public-key encryption would throw Bitcoin "into total disarray". Then last week the market moved. Bitcoin was near $59,000 on 2 December and touched about $41,300 on 5 December, around 30% in three days; Ether fell from about $1,660 to $1,280. Posts blamed fear that AI and quantum computers could break Bitcoin.',
-			show: 'Read the four dates slowly, like a timeline. Pause on the last card.',
+			explain: 'Tell it as a story, one card at a time. 8 October: Crypto Rover posts that Justin Drake of the Ethereum Foundation warns new AI models could break the cryptography securing Bitcoin and Ethereum within months, and tells people to move to fresh, unused wallets. 616,000 views. Drake is a co-author of the 2026 Google paper on breaking elliptic curves we come back to later. 28 October: Nic Carter on Natalie Brunell\'s show: AI breaking public-key encryption would throw Bitcoin "into total disarray". 24 November: Scott Aaronson writes on his blog that he has heard "many, many rumors" that OpenAI or Anthropic is "sitting on Factoring in P", and that he does not know how much to credit it. 30 November: Anthropic publishes four papers with a quantum attack on lattices, the math under the new post-quantum standards, found with unreleased Claude models. 2 December: the NSA tells national security systems to "immediately accelerate" to post-quantum cryptography, citing discoveries disclosed by AI companies. Then the market: Bitcoin was near $59,000 on 2 December and touched about $41,300 on 5 December, around 30% in three days; Ether fell from about $1,660 to $1,280.',
+			show: 'Read the six cards in order, like a timeline. Pause on the last one.',
 			ask: 'Was Bitcoin hacked last week?',
-			answer: 'No. No attack was shown. Prices fell on fear. Treat the cause as what the posts said, not a proven fact: some crash posts repeated rumours, such as P-256 being broken, that nobody has confirmed.',
-			next: 'Not everyone panicked.',
-			refs: `${POST.drake} (8 Oct, 616K views) ; ${POST.carter} (28 Oct) ; ${POST.crash1} and ${POST.crash2} (5 Dec) ; ${PRICES}`,
+			answer: 'No. No attack on Bitcoin was shown. Prices fell on fear. Treat the cause as what posts said, not a proven fact: some crash posts repeated rumours, such as P-256 being broken, that nobody has confirmed.',
+			next: 'What did the agencies actually say on 2 December?',
+			refs: `${POST.drake} (8 Oct, 616K views) ; ${POST.carter} (28 Oct) ; ${POST.aaronson} (Aaronson, Shtetl-Optimized, 24 Nov) ; ${TENABLE} (Anthropic papers, 30 Nov) ; ${NSA} ; ${POST.crash1} and ${POST.crash2} (5 Dec) ; ${PRICES}`,
 		},
 	});
-	d.steps(s, [
-		{ title: '8 Oct · Months', body: 'Crypto Rover: Justin Drake warns AI could break Bitcoin and Ethereum keys within months. Move to fresh wallets. 616K views.' },
+	d.grid(s, [
+		{ title: '8 Oct · Months', body: 'Crypto Rover: Justin Drake warns AI could break Bitcoin and Ethereum keys within months. 616K views.' },
 		{ title: '28 Oct · Disarray', body: 'Nic Carter: if AI breaks public-key crypto, Bitcoin "would be thrown into total disarray".' },
-		{ title: '3 Dec · The slide', body: 'Bitcoin falls from about $59K. Posts blame fear that AI and quantum computers can break it.' },
-		{ title: '5 Dec · $41.3K', body: "Bitcoin's low, with Ether at $1,280. About 30% off Bitcoin in three days. No attack was shown." },
-	], { y: 2.75, h: 3.45, bodySize: 15 });
-	d.bar(s, 'The cause is what posts said, not a proven fact. Prices are real; no break of Bitcoin was demonstrated.', 6.42);
+		{ title: '24 Nov · A rumour', body: 'Scott Aaronson hears rumours an AI lab has "Factoring in P". Unconfirmed, and it would hit RSA.' },
+		{ title: '30 Nov · The papers', body: 'Anthropic publishes quantum attacks on lattices, found with Claude: the math under ML-DSA.' },
+		{ title: '2 Dec · The NSA', body: 'National security systems told to "immediately accelerate" to post-quantum, citing AI discoveries.' },
+		{ title: '3 to 5 Dec · The crash', body: 'Bitcoin from about $59K to $41.3K, Ether to $1,280. No attack on Bitcoin was shown.' },
+	], { y: 2.55, h: 1.8 });
+	d.bar(s, 'The crash cause is what posts said, not a proven fact. Prices are real; no break of Bitcoin was demonstrated.', 6.45);
 }
 
-// 03 The calm, and we have heard this before
+// 03 What the agencies said on 2 December
+{
+	const s = d.slide({
+		eyebrow: 'PART 1 · THE PANIC',
+		title: '2 December: what the agencies said',
+		subtitle: 'The NSA advisory and the joint ONCD, NSA and CISA statement, as reported by The Record and Breach News.',
+		note: {
+			explain: 'This is the day that turned rumours into headlines. The NSA told owners of national security systems to "immediately accelerate" their move to post-quantum cryptography. A joint statement from the White House cyber office (ONCD), the NSA and CISA said American AI companies had disclosed discoveries that impact the security of some cryptography in use, and in the same breath that these "do not present an immediate and widespread threat". No algorithm was named and no details are public. Within hours, Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI and Oracle said they "strongly support" moving to NIST\'s post-quantum standards "as soon as possible". The NSA\'s action list says to flag anything not approved under its CNSA suites, "including DSA, EdDSA, elliptic curves other than P-384 or P-521". That covers Ed25519, which the Sui CLI and most Sui wallets use, and P-256, the curve behind passkeys. Be precise: CNSA never approved those for national security systems; what is new is the word immediately. Filippo Valsorda read the advisory as pointing at P-256 and the Curve25519 family; that is one cryptographer\'s reading, not a published break.',
+			show: 'Point at the right card. Then ask the room which of those keys they used today.',
+			ask: 'If the agencies say it is not an immediate threat, why does the NSA say immediately?',
+			answer: 'Because migrations take years. Not urgent today and urgent to start today are both true. That is Mosca\'s rule, which we will do in a few slides.',
+			next: 'And the AI papers themselves?',
+			refs: `${NSA} ; ${RECORD} ; ${BREACH} ; ${POST.tea} (22.7K views) ; ${POST.p256} ; ${POST.valsorda} ; ${POST.nsa}`,
+		},
+	});
+	twoCards(s,
+		{ title: 'What they said', bullets: ['NSA: national security systems must "immediately accelerate" to post-quantum', 'Joint statement: AI firms disclosed discoveries affecting some cryptography in use', 'Same statement: they "do not present an immediate and widespread threat"', 'Eight tech firms, Anthropic and OpenAI among them: migrate "as soon as possible"'] },
+		{ title: 'What it means for Sui keys', bullets: ['The NSA checklist flags EdDSA and every curve except P-384 and P-521', 'That is Ed25519 (Sui CLI, most wallets) and P-256 (passkeys)', 'Never approved for national security systems; the news is "immediately"', "They are the keys today's class moves away from, without a new address"] });
+}
+
+// 04 The AI papers
+{
+	const s = d.slide({
+		eyebrow: 'PART 1 · THE PANIC',
+		title: 'The AI papers hit the backup plan, on paper',
+		subtitle: "Anthropic's lattice papers, 30 November, and what reviewers and the paper itself say about them.",
+		note: {
+			explain: 'On 30 November Anthropic published four theoretical papers on lattice cryptography, found with unreleased Claude models and shared in draft with outside cryptographers and the US government first. The main one is called "Galactic quasi-polynomial quantum algorithms for integral and module lattices". Module lattices are the math under ML-KEM and ML-DSA, the new post-quantum standards, and ML-DSA-65 is the key we use today. Galactic means faster than known attacks only for sizes far beyond anything deployed. The paper says so itself: "the algorithms are not practical for the parameter sets of ML-KEM and ML-DSA". One step at rank 1,024 prepares about 2^840 copies of a quantum state; the observable universe has about 2^266 atoms. The review group estimates more than 2^1000 quantum operations even against the smallest standard, ML-DSA-44. It does not touch elliptic curves, hash-based signatures or RSA. One post put it best: "They don\'t touch your Bitcoin. They touch Bitcoin\'s backup plan", because Bitcoin\'s draft plan lists lattice schemes too.',
+			show: 'Write 2^840 and 2^266 on the board, one above the other.',
+			ask: 'If the attack is useless in practice, why did it move markets?',
+			answer: 'Because "AI found a new attack on post-quantum crypto" is a headline, and "galactic" is a footnote. It also came two days before the NSA statement, so people joined the dots.',
+			next: 'Not everyone panicked.',
+			refs: `${TENABLE} ; ${CRYPTOBRIEFING} ; ${POST.galactic} ; ${POST.backup} (1 Dec)`,
+		},
+	});
+	d.grid(s, [
+		{ title: 'The papers', body: '30 Nov, Anthropic: a quantum attack on the lattices under ML-KEM and ML-DSA, found by unreleased Claude models.' },
+		{ title: 'How big is galactic', body: 'One step at rank 1,024 needs about 2^840 quantum states. The universe has about 2^266 atoms. Reviewers: over 2^1000 operations for ML-DSA-44.' },
+		{ title: 'What it does not touch', body: 'Elliptic curves, hashes and SLH-DSA. Anthropic: no "practical, real-world consequences for today\'s security systems".' },
+	], { y: 2.7, h: 3.2, bodySize: 15 });
+	d.bar(s, '"They don\'t touch your Bitcoin. They touch Bitcoin\'s backup plan." A post on 1 December.', 6.2);
+}
+
+// 05 The calm, and we have heard this before
 {
 	const s = d.slide({
 		eyebrow: 'PART 1 · THE PANIC',
 		title: 'The calm, and the déjà vu',
 		subtitle: 'The most-read answer came from Bitcoin\'s loudest holder. The oldest answer: we have heard this before.',
 		note: {
-			explain: 'On 3 December, as the price fell, Michael Saylor posted: "Bitcoin can upgrade its cryptography, and developers are already preparing for the post-quantum era. No practical AI or quantum attack on Bitcoin\'s cryptography has been publicly demonstrated." 2.6 million views, more than every panic post on the last slide together. On 8 October, the same day as the Drake post, RektUSD posted a timeline of quantum doom headlines going back to 2019. Both are true at once: nobody has broken Bitcoin, and the headlines keep coming. Hold on to Saylor\'s words "can upgrade". We will come back to them.',
+			explain: 'On 3 December, the day after the NSA, as the price fell, Michael Saylor posted: "Bitcoin can upgrade its cryptography, and developers are already preparing for the post-quantum era. No practical AI or quantum attack on Bitcoin\'s cryptography has been publicly demonstrated." 2.6 million views, more than every panic post on the last slide together. On 8 October, the same day as the Drake post, RektUSD posted a timeline of quantum doom headlines going back to 2019. Both are true at once: nobody has broken Bitcoin, and the headlines keep coming. Hold on to Saylor\'s words "can upgrade". We will come back to them.',
 			show: 'Point at "can upgrade" on the left card.',
 			ask: 'If the doom headlines have been wrong since 2019, why should a builder care now?',
 			answer: 'Because "wrong so far" is not a plan. Keys live for decades, and once a public key is onchain an attacker only has to wait. The question is not whether the headline is right this year; it is how long your switch would take.',
@@ -105,7 +177,7 @@ d.cover({
 		{ y: 2.6, h: 4.15 });
 }
 
-// 04 What a quantum computer is
+// 06 What a quantum computer is
 {
 	const s = d.slide({
 		eyebrow: 'PART 2 · WHAT IS TRUE',
@@ -117,7 +189,7 @@ d.cover({
 			ask: 'If quantum computers are so powerful, why will they not replace your laptop?',
 			answer: 'They are only faster on problems with the right structure. For spreadsheets, games or a web server they offer nothing, and they need extreme cooling and error correction.',
 			next: 'So what exactly breaks, and what does not?',
-			refs: `${GOOGLE} (Babbush, Zalcman, Gidney, Drake, Boneh and others, 2026)`,
+			refs: `${GOOGLE} (Babbush, Zalcman, Gidney, Drake, Boneh and others, 2026) ; ${POST.qubits} ; ${POST.bqp}`,
 		},
 	});
 	d.grid(s, [
@@ -128,19 +200,19 @@ d.cover({
 	d.bar(s, 'Google, 2026: under 1,200 logical qubits break a 256-bit curve. No machine today can run it.', 5.95);
 }
 
-// 05 What breaks and what does not
+// 07 What breaks and what does not
 {
 	const s = d.slide({
 		eyebrow: 'PART 2 · WHAT IS TRUE',
 		title: 'What breaks and what does not',
 		subtitle: 'Keys break. Hashes hold. So your address can stay; the key behind it has to change.',
 		note: {
-			explain: 'A Sui address is BLAKE2b-256 of the scheme flag and the public key. Grover only halves a hash, so the address itself is fine. What breaks is the signature scheme behind it: Ed25519, secp256k1 and secp256r1, which passkeys use. zkLogin is elliptic-curve math too: a Groth16 proof plus a short-lived classical key. Mysten\'s own blog says the exposure is "concentrated almost entirely in signatures rather than hashing". Repeat the framing: this is every chain, not a Sui problem.',
+			explain: 'Shor breaks signatures; Grover only weakens hashes. A Sui address is BLAKE2b-256 of the scheme flag and the public key. Grover only halves a hash, so the address itself is fine. What breaks is the signature scheme behind it: Ed25519, secp256k1 and secp256r1, which passkeys use. zkLogin is elliptic-curve math too: a Groth16 proof plus a short-lived classical key. Mysten\'s own blog says the exposure is "concentrated almost entirely in signatures rather than hashing". Repeat the framing: this is every chain, not a Sui problem.',
 			show: 'Ask the room to name what they sign with today: wallet extension, passkey, Google login, hardware wallet. Map each to a row.',
 			ask: 'If the address is safe, why can an attacker still take the funds?',
-			answer: 'The chain only checks signatures. Every transaction you sign publishes your public key; with Shor, the attacker derives the private key from it and signs as you.',
+			answer: 'The chain only checks signatures. Every transaction you sign publishes your public key, and it stays onchain for anyone to collect; with Shor, the attacker derives the private key from it and signs as you. That is why Charles Hoskinson keeps pointing at Satoshi\'s coins: about 1.1 million BTC in early outputs whose public keys have been visible since 2009, and nobody can move them.',
 			next: 'So what does quantum safe actually mean?',
-			refs: `${SUI_PQ} ; Sui address derivation: BLAKE2b-256(flag || public key)`,
+			refs: `${SUI_PQ} ; Sui address derivation: BLAKE2b-256(flag || public key) ; ${POST.shor} ; ${POST.grover} ; ${POST.exposed} ; ${POST.satoshi} (Hoskinson on Satoshi's P2PK coins)`,
 		},
 	});
 	d.table(s, [
@@ -151,9 +223,10 @@ d.cover({
 		['AES-256, ChaCha20', 'Encrypting backups and connections', 'Holds: Grover halves, still strong'],
 		['ML-DSA-65', 'Post-quantum Sui accounts', 'Holds: no known quantum shortcut'],
 	], { widths: [3.5, 4.1, 3.95], rowH: 0.56, size: 14 });
+	d.bar(s, 'Your public key goes onchain the first time you send. About 1.1M BTC attributed to Satoshi sit behind exposed keys.', 6.42);
 }
 
-// 06 What quantum safe means
+// 08 What quantum safe means
 {
 	const s = d.slide({
 		eyebrow: 'PART 2 · WHAT IS TRUE',
@@ -174,7 +247,7 @@ d.cover({
 		{ y: 2.6, h: 4.15 });
 }
 
-// 07 How Sui answered
+// 09 How Sui answered
 {
 	const s = d.slide({
 		eyebrow: 'PART 3 · HOW SUI ANSWERS IT',
@@ -199,7 +272,7 @@ d.cover({
 	], { y: 2.6, h: 1.98 });
 }
 
-// 08 How Sui solves it
+// 10 How Sui solves it
 {
 	const s = d.slide({
 		eyebrow: 'PART 3 · HOW SUI SOLVES IT',
@@ -224,7 +297,7 @@ d.cover({
 	], { y: 2.6, h: 1.98 });
 }
 
-// 09 Every key type Sui accepts
+// 11 Every key type Sui accepts
 {
 	const s = d.slide({
 		eyebrow: "PART 3 · SUI'S ANSWER",
@@ -251,7 +324,7 @@ d.cover({
 	], { widths: [2.6, 1.0, 4.6, 3.35], rowH: 0.47, size: 14 });
 }
 
-// 10 ML-DSA-65 against Ed25519
+// 12 ML-DSA-65 against Ed25519
 {
 	const s = d.slide({
 		eyebrow: "PART 3 · SUI'S ANSWER",
@@ -280,7 +353,7 @@ d.cover({
 	], { widths: [3.4, 3.7, 4.45], rowH: 0.4, size: 13 });
 }
 
-// 11 Can upgrade is not upgraded
+// 13 Can upgrade is not upgraded
 {
 	const s = d.slide({
 		eyebrow: 'PART 3 · "WE CAN UPGRADE"',
@@ -303,7 +376,7 @@ d.cover({
 	], { y: 2.9, h: 3.85, bodySize: 15 });
 }
 
-// 12 Where it is live
+// 14 Where it is live
 {
 	const s = d.slide({
 		tone: 'dark',
@@ -315,7 +388,7 @@ d.cover({
 			show: 'The network check card in the app runs this query live against all three networks. If it says unknown, the request failed; that is not the same as off.',
 			ask: 'Why does the app show unknown instead of off when the request fails?',
 			answer: 'A failed read is not evidence. Showing off would be a guess presented as fact.',
-			next: 'Which brings us to the line to remember from today.',
+			next: 'Before the line, two questions you will get after last week.',
 			refs: `https://graphql.devnet.sui.io/graphql ; https://graphql.testnet.sui.io/graphql ; https://graphql.mainnet.sui.io/graphql ; ${SUI_PQ}`,
 		},
 	});
@@ -341,7 +414,27 @@ d.cover({
 	].join('\n'), { y: 5.05, h: 1.75, lang: 'TYPESCRIPT', size: 11 });
 }
 
-// 13 The line
+// 15 Two questions you will get
+{
+	const s = d.slide({
+		eyebrow: 'PART 3 · TWO QUESTIONS YOU WILL GET',
+		title: 'Two questions you will get',
+		subtitle: 'Both came straight out of last week. Have the answers ready.',
+		note: {
+			explain: 'Question one: "Anthropic attacked lattices, and ML-DSA-65 is a lattice scheme. So is Sui\'s fix broken?" No. The paper says its algorithms are not practical for ML-DSA\'s parameters, the reviewers put even the smallest variant, ML-DSA-44, above 2^1000 quantum operations, and Sui chose the larger ML-DSA-65. The White House, NSA and CISA statement says the AI advances are not an immediate and widespread threat. And this is exactly why aliases matter: if a scheme ever weakens, you swap the key again without changing your address. Sui\'s plan also has a hash-based option, SLH-DSA, for vaults, which the lattice papers do not touch. Question two: "The NSA flagged Ed25519 and P-256. Those are Sui\'s default keys and passkeys." Right, and that is the point of today. Those are the keys you migrate away from, and Sui lets you do it in place.',
+			show: 'Ask the room the first question before you show the answers. Let someone try.',
+			ask: 'Which answer depends on address aliases?',
+			answer: 'Both. Aliases are what let an account swap away from Ed25519 today, and swap again later if ML-DSA ever weakens, without a new address.',
+			next: 'Which brings us to the line to remember from today.',
+			refs: `${TENABLE} ; ${CRYPTOBRIEFING} ; ${RECORD} ; ${BREACH} ; ${SUI_PQ}`,
+		},
+	});
+	twoCards(s,
+		{ title: '"Anthropic attacked lattices. Is ML-DSA-65 broken?"', bullets: ['No. The paper: "not practical for the parameter sets of ML-KEM and ML-DSA"', 'Reviewers: over 2^1000 operations even for ML-DSA-44; Sui uses the larger 65', 'The agencies: not an immediate and widespread threat', 'If a scheme ever weakens, aliases swap the key again. Same address'] },
+		{ title: '"The NSA flagged Ed25519 and P-256. Those are Sui\'s keys."', bullets: ['Right. Ed25519 is the default; P-256 is behind passkeys', 'Those are exactly the keys you migrate away from', 'Sui does it in place: add ML-DSA-65, retire the old key', "Same address, same assets. That is today's build"] });
+}
+
+// 16 The line
 d.statement({
 	eyebrow: 'THE LINE',
 	line1: "Bitcoin's answer: we can upgrade someday.",
@@ -356,7 +449,7 @@ d.statement({
 	},
 });
 
-// 14 Path A: a quantum-safe key
+// 17 Path A: a quantum-safe key
 {
 	const s = d.slide({
 		tone: 'dark',
@@ -389,7 +482,7 @@ d.statement({
 	].join('\n'), { size: 11 });
 }
 
-// 15 Path B: upgrade an existing wallet
+// 18 Path B: upgrade an existing wallet
 {
 	const s = d.slide({
 		tone: 'dark',
@@ -414,7 +507,7 @@ d.statement({
 	], { y: 2.95, h: 3.75, bodySize: 15 });
 }
 
-// 16 Proof
+// 19 Proof
 {
 	const s = d.slide({
 		eyebrow: 'PROOF ON TESTNET',
@@ -442,7 +535,7 @@ d.statement({
 	], { widths: [3.0, 0.95, 1.65, 5.95], rowH: 0.43, size: 13, monoCols: [3] });
 }
 
-// 17 Gotchas and build it
+// 20 Gotchas and build it
 {
 	const s = d.slide({
 		tone: 'dark',
@@ -486,7 +579,7 @@ d.statement({
 	});
 }
 
-// 18 Take home
+// 21 Take home
 d.statement({
 	eyebrow: 'TAKE HOME',
 	line1: 'Change the key, keep the address.',
@@ -503,9 +596,9 @@ d.statement({
 
 const header = `# Day 1 Speaker Notes: Quantum-Safe Sui
 
-Day 1, SuiHub Lagos, December 2026. Deck: teaching/Day1_Quantum_Safe_Sui.pptx (18 slides, rebuilt with \`pnpm slides\`). App: ${LIVE}. Repo: ${REPO}.
+Day 1, SuiHub Lagos, December 2026. Deck: teaching/Day1_Quantum_Safe_Sui.pptx (21 slides, rebuilt with \`pnpm slides\`). App: ${LIVE}. Repo: ${REPO}.
 
-Tell it as a story: the panic (a warning on 8 October, a crash on 3 to 5 December), what is actually true, how Sui answered while everyone argued, the line, then build. The line to say: "Bitcoin's answer is: we can upgrade someday. Sui's answer is: it is already on testnet, and you keep your address."
+Tell it as a story: the panic (a warning on 8 October, the Anthropic lattice papers on 30 November, the NSA on 2 December, a crash on 3 to 5 December), what is actually true, how Sui answered while everyone argued, the line, then build. The line to say: "Bitcoin's answer is: we can upgrade someday. Sui's answer is: it is already on testnet, and you keep your address."
 
 Framing to keep all day: quantum computers threaten the elliptic-curve keys every major chain uses. No machine can do it today. Sui is early with a way out; it is not at risk because of something it did.
 
@@ -515,8 +608,8 @@ What changed since the November class, for anyone who was there: post-quantum si
 
 ## Before class
 
-- Run \`APP_URL=${LIVE} pnpm e2e\` on the morning of class. It funds a fresh classic address with 0.2 testnet SUI from your Sui CLI (the CLI must be on testnet with some SUI), then clicks every step. If anything differs from slide 16, paste the new digests from scripts/.e2e-result.json and rebuild the deck.
-- Check the flag: the network check card in the app, or the protocolConfigs query on slide 12. On 4 Dec 2026: testnet 144 on, devnet 145 on, mainnet 144 off.
+- Run \`APP_URL=${LIVE} pnpm e2e\` on the morning of class. It funds a fresh classic address with 0.2 testnet SUI from your Sui CLI (the CLI must be on testnet with some SUI), then clicks every step. If anything differs from slide 19, paste the new digests from scripts/.e2e-result.json and rebuild the deck.
+- Check the flag: the network check card in the app, or the protocolConfigs query on slide 14. On 4 Dec 2026: testnet 144 on, devnet 145 on, mainnet 144 off.
 - Students need Node 22+, pnpm and a browser. No wallet extension and no environment variables.
 - Funding a full room: the Faucet button takes from a few seconds to two minutes per request (6 s and 42 s in our runs) and the faucet limits by IP. Plan pairs, point people at faucet.sui.io, and keep a few SUI on your CLI to send with \`sui client send-funds --to <address> --amount 200000000 --from-address-balance\` to anyone stuck.
 
@@ -524,13 +617,13 @@ What changed since the November class, for anyone who was there: post-quantum si
 
 | Slides | Minutes | Part |
 |---|---|---|
-| 1 to 3 | 10 | Part 1: the panic, the calm and the déjà vu |
-| 4 to 6 | 15 | Part 2: what is true: what a quantum computer is, what breaks, when to act |
-| 7 to 12 | 25 | Part 3: how Sui answered, what it built, key types, sizes, "can upgrade" against upgraded, where it is live |
-| 13 | 2 | The line |
-| 14 to 16 | 30 | Part 4: Path A (new key), Path B (keep the address), proof, live in the app |
-| 17 | 30 | Everyone runs Q-Wallet in pairs on testnet, then the multisig card; the gotchas as they hit them |
-| 18 | 5 | Take home, Day 2 preview |
+| 1 to 5 | 15 | Part 1: the panic, what the agencies said on 2 December, the AI papers, the calm and the déjà vu |
+| 6 to 8 | 15 | Part 2: what is true: what a quantum computer is, what breaks and who is exposed, when to act |
+| 9 to 15 | 25 | Part 3: how Sui answered, what it built, key types, sizes, "can upgrade" against upgraded, where it is live, two questions |
+| 16 | 2 | The line |
+| 17 to 19 | 30 | Part 4: Path A (new key), Path B (keep the address), proof, live in the app |
+| 20 | 30 | Everyone runs Q-Wallet in pairs on testnet, then the multisig card; the gotchas as they hit them |
+| 21 | 5 | Take home, Day 2 preview |
 
 `;
 
